@@ -1,269 +1,1403 @@
-import  { useState } from 'react';
-import { MessageCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  MessageCircle,
+  ChevronDown,
+  ChevronUp,
+  Play,
+  Lock,
+  Clock3,
+  SlidersHorizontal,
+  FileText,
+  Download,
+  X,
+  Search,
+} from "lucide-react";
+import jsPDF from "jspdf";
+
+import { axiosInstance } from "../context/axios";
 
 const Blog = () => {
-  const [expandedBlog1, setExpandedBlog1] = useState(false);
-  const [expandedBlog2, setExpandedBlog2] = useState(false);
+  const [blogs, setBlogs] = useState([]);
+  const [expandedBlogs, setExpandedBlogs] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // ============================================================
+  // FILTRES — CORRESPONDENT AU BLOGFORM + MONGOOSE
+  // category
+  // tags
+  // search
+  // ============================================================
+
+  const [category, setCategory] = useState("");
+  const [tag, setTag] = useState("");
+  const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+
+  // ============================================================
+  // POP-UP DE DÉBLOCAGE
+  // ============================================================
+
+  const [showUnlockModal, setShowUnlockModal] = useState(false);
+
+  // ============================================================
+  // EXPORT PDF
+  // ============================================================
+
+  const [exportingId, setExportingId] = useState(null);
+
+  // ============================================================
+  // RESSOURCES
+  // ============================================================
+
+  const [resources, setResources] = useState([]);
+  const [resourcesLoading, setResourcesLoading] = useState(true);
+
+  // ============================================================
+  // ACCÈS UTILISATEUR
+  // ============================================================
+
+  const isRegistered = () => {
+    try {
+      return Boolean(localStorage.getItem("token"));
+    } catch {
+      return false;
+    }
+  };
+
+  // ============================================================
+  // CHARGER LES ARTICLES
+  // ============================================================
+
+  useEffect(() => {
+    const fetchBlogs = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await axiosInstance.get("/blog");
+
+        const data = response?.data;
+
+        let articles = [];
+
+        if (Array.isArray(data)) {
+          articles = data;
+        } else if (Array.isArray(data?.blogs)) {
+          articles = data.blogs;
+        } else if (Array.isArray(data?.data)) {
+          articles = data.data;
+        } else if (Array.isArray(data?.articles)) {
+          articles = data.articles;
+        }
+
+        setBlogs(articles);
+      } catch (err) {
+        console.error("Erreur chargement blog :", err);
+
+        setError(
+          err?.response?.data?.message ||
+            "Impossible de charger les articles."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchBlogs();
+  }, []);
+
+  // ============================================================
+  // CHARGER LES RESSOURCES PDF
+  // ============================================================
+
+  useEffect(() => {
+    const fetchResources = async () => {
+      try {
+        setResourcesLoading(true);
+
+        const response = await axiosInstance.get("/resources");
+
+        const data = response?.data;
+
+        let items = [];
+
+        if (Array.isArray(data)) {
+          items = data;
+        } else if (Array.isArray(data?.resources)) {
+          items = data.resources;
+        } else if (Array.isArray(data?.data)) {
+          items = data.data;
+        }
+
+        setResources(items);
+      } catch (err) {
+        console.error("Erreur chargement ressources PDF :", err);
+        setResources([]);
+      } finally {
+        setResourcesLoading(false);
+      }
+    };
+
+    fetchResources();
+  }, []);
+
+  // ============================================================
+  // CATÉGORIES DISPONIBLES
+  // RÉCUPÉRÉES DIRECTEMENT DES ARTICLES
+  // ============================================================
+
+  const availableCategories = useMemo(() => {
+    const values = blogs
+      .map((blog) => String(blog?.category || "").trim())
+      .filter(Boolean);
+
+    return [...new Set(values)].sort((a, b) =>
+      a.localeCompare(b, "fr")
+    );
+  }, [blogs]);
+
+  // ============================================================
+  // TAGS DISPONIBLES
+  // RÉCUPÉRÉS DIRECTEMENT DES ARTICLES
+  // ============================================================
+
+  const availableTags = useMemo(() => {
+    const values = blogs.flatMap((blog) =>
+      Array.isArray(blog?.tags) ? blog.tags : []
+    );
+
+    return [
+      ...new Set(
+        values
+          .map((value) => String(value || "").trim())
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b, "fr"));
+  }, [blogs]);
+
+  // ============================================================
+  // OUVRIR / FERMER UN ARTICLE
+  // ============================================================
+
+  const toggleBlog = (blog) => {
+    const id = blog?._id || blog?.id || blog?.slug;
+
+    if (isPremium(blog) && !isRegistered()) {
+      setShowUnlockModal(true);
+      return;
+    }
+
+    setExpandedBlogs((previous) => ({
+      ...previous,
+      [id]: !previous[id],
+    }));
+  };
+
+  // ============================================================
+  // FORMATAGE DATE
+  // ============================================================
+
+  const formatDate = (date) => {
+    if (!date) {
+      return "";
+    }
+
+    try {
+      return new Intl.DateTimeFormat("fr-FR", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }).format(new Date(date));
+    } catch {
+      return "";
+    }
+  };
+
+  // ============================================================
+  // EXTRAIRE LE TEXTE DE L'ARTICLE
+  // ============================================================
+
+  const getContent = (blog) => {
+    if (blog?.content) {
+      return blog.content;
+    }
+
+    if (
+      Array.isArray(blog?.contentBlocks) &&
+      blog.contentBlocks.length > 0
+    ) {
+      return blog.contentBlocks
+        .map((block) => block?.content || "")
+        .filter(Boolean)
+        .join("\n\n");
+    }
+
+    return "";
+  };
+
+  // ============================================================
+  // TRANSFORMER LE CONTENU EN PARAGRAPHES
+  // ============================================================
+
+  const renderContent = (blog) => {
+    const content = getContent(blog);
+
+    if (!content) {
+      return (
+        <p className="text-[#777] italic">
+          Aucun contenu disponible pour cet article.
+        </p>
+      );
+    }
+
+    const paragraphs = content
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean);
+
+    return paragraphs.map((paragraph, index) => {
+      const lines = paragraph.split("\n");
+
+      return (
+        <p key={index}>
+          {lines.map((line, lineIndex) => (
+            <span key={lineIndex}>
+              {line}
+              {lineIndex < lines.length - 1 && <br />}
+            </span>
+          ))}
+        </p>
+      );
+    });
+  };
+
+  // ============================================================
+  // IMAGE DE COUVERTURE
+  // ============================================================
+
+  const getCoverImage = (blog) => {
+    return blog?.coverImage?.url || "/blimg.jpeg";
+  };
+
+  // ============================================================
+  // VIDÉO
+  // ============================================================
+
+  const hasVideo = (blog) => {
+    return Boolean(blog?.video?.enabled && blog?.video?.url);
+  };
+
+  // ============================================================
+  // ARTICLE PREMIUM
+  // ============================================================
+
+  const isPremium = (blog) => {
+    return blog?.accessType === "premium";
+  };
+
+  // ============================================================
+  // APERÇU VIDÉO
+  // ============================================================
+
+  const getPreviewDuration = (blog) => {
+    const preview = Number(blog?.previewDuration || 0);
+    const duration = Number(blog?.video?.duration || 0);
+
+    if (!duration) {
+      return preview;
+    }
+
+    return Math.min(preview, duration);
+  };
+
+  // ============================================================
+  // CATÉGORIE
+  // ============================================================
+
+  const getCategoryLabel = (blog) => {
+    return blog?.category || "Article";
+  };
+
+  // ============================================================
+  // TAGS
+  // ============================================================
+
+  const getBlogTags = (blog) => {
+    return Array.isArray(blog?.tags) ? blog.tags : [];
+  };
+
+  // ============================================================
+  // FILTRES
+  // ============================================================
+
+  const resetFilters = () => {
+    setCategory("");
+    setTag("");
+    setSearch("");
+  };
+
+  const activeFiltersCount = [
+    category,
+    tag,
+    search.trim(),
+  ].filter(Boolean).length;
+
+  // ============================================================
+  // ARTICLES FILTRÉS
+  // ============================================================
+
+  const filteredBlogs = useMemo(() => {
+    const searchValue = search.trim().toLowerCase();
+
+    return blogs.filter((blog) => {
+      // --------------------------------------------------------
+      // CATÉGORIE
+      // --------------------------------------------------------
+
+      if (
+        category &&
+        String(blog?.category || "")
+          .trim()
+          .toLowerCase() !== category.trim().toLowerCase()
+      ) {
+        return false;
+      }
+
+      // --------------------------------------------------------
+      // TAG
+      // --------------------------------------------------------
+
+      if (tag) {
+        const blogTags = Array.isArray(blog?.tags)
+          ? blog.tags.map((item) =>
+              String(item || "")
+                .trim()
+                .toLowerCase()
+            )
+          : [];
+
+        if (!blogTags.includes(tag.trim().toLowerCase())) {
+          return false;
+        }
+      }
+
+      // --------------------------------------------------------
+      // RECHERCHE
+      // --------------------------------------------------------
+
+      if (searchValue) {
+        const searchableText = [
+          blog?.title,
+          blog?.excerpt,
+          blog?.content,
+          blog?.category,
+          ...(Array.isArray(blog?.tags) ? blog.tags : []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        if (!searchableText.includes(searchValue)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [blogs, category, tag, search]);
+
+  // ============================================================
+  // EXPORT PDF — VERSION COMPLÈTE DE L'ARTICLE
+  // ============================================================
+  // Génère un PDF côté navigateur avec le titre, les métadonnées,
+  // les tags et le CONTENU INTÉGRAL de l'article (pas l'extrait).
+  // Nécessite la librairie "jspdf" : npm install jspdf
+  // ============================================================
+
+  const exportBlogToPDF = (blog) => {
+    const id = blog?._id || blog?.id || blog?.slug;
+
+    if (isPremium(blog) && !isRegistered()) {
+      setShowUnlockModal(true);
+      return;
+    }
+
+    try {
+      setExportingId(id);
+
+      const doc = new jsPDF({
+        unit: "pt",
+        format: "a4",
+      });
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 48;
+      const marginTop = 56;
+      const marginBottom = 56;
+      const contentWidth = pageWidth - marginX * 2;
+
+      let cursorY = marginTop;
+
+      const ensureSpace = (neededHeight) => {
+        if (cursorY + neededHeight > pageHeight - marginBottom) {
+          doc.addPage();
+          cursorY = marginTop;
+        }
+      };
+
+      const writeParagraph = (text, options = {}) => {
+        const {
+          fontSize = 11,
+          fontStyle = "normal",
+          color = "#222222",
+          lineHeight = 16,
+          spacingAfter = 12,
+        } = options;
+
+        doc.setFont("helvetica", fontStyle);
+        doc.setFontSize(fontSize);
+        doc.setTextColor(color);
+
+        const lines = doc.splitTextToSize(text, contentWidth);
+
+        lines.forEach((line) => {
+          ensureSpace(lineHeight);
+          doc.text(line, marginX, cursorY);
+          cursorY += lineHeight;
+        });
+
+        cursorY += spacingAfter;
+      };
+
+      // Bandeau catégorie
+      if (blog?.category) {
+        writeParagraph(getCategoryLabel(blog).toUpperCase(), {
+          fontSize: 9,
+          fontStyle: "bold",
+          color: "#ff4da6",
+          lineHeight: 12,
+          spacingAfter: 6,
+        });
+      }
+
+      // Titre
+      writeParagraph(blog?.title || "Article sans titre", {
+        fontSize: 20,
+        fontStyle: "bold",
+        color: "#0a0f1c",
+        lineHeight: 26,
+        spacingAfter: 10,
+      });
+
+      // Métadonnées (date, temps de lecture)
+      const metaParts = [];
+
+      if (blog?.publishedAt) {
+        metaParts.push(formatDate(blog.publishedAt));
+      }
+
+      if (blog?.readingTime > 0) {
+        metaParts.push(`${blog.readingTime} min de lecture`);
+      }
+
+      if (metaParts.length > 0) {
+        writeParagraph(metaParts.join("  •  "), {
+          fontSize: 9,
+          fontStyle: "italic",
+          color: "#888888",
+          lineHeight: 12,
+          spacingAfter: 16,
+        });
+      }
+
+      // Ligne de séparation
+      ensureSpace(20);
+      doc.setDrawColor("#e7e7e7");
+      doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+      cursorY += 20;
+
+      // Extrait (en italique, s'il existe)
+      if (blog?.excerpt) {
+        writeParagraph(blog.excerpt, {
+          fontSize: 12,
+          fontStyle: "italic",
+          color: "#555555",
+          lineHeight: 17,
+          spacingAfter: 16,
+        });
+      }
+
+      // Contenu intégral — paragraphe par paragraphe
+      const fullContent = getContent(blog);
+
+      if (fullContent) {
+        const paragraphs = fullContent
+          .split(/\n\s*\n/)
+          .map((paragraph) => paragraph.trim())
+          .filter(Boolean);
+
+        paragraphs.forEach((paragraph) => {
+          writeParagraph(paragraph, {
+            fontSize: 11,
+            fontStyle: "normal",
+            color: "#222222",
+            lineHeight: 16,
+            spacingAfter: 14,
+          });
+        });
+      } else {
+        writeParagraph("Aucun contenu disponible pour cet article.", {
+          fontSize: 11,
+          fontStyle: "italic",
+          color: "#888888",
+        });
+      }
+
+      // Tags
+      const blogTags = getBlogTags(blog);
+
+      if (blogTags.length > 0) {
+        ensureSpace(20);
+        doc.setDrawColor("#e7e7e7");
+        doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+        cursorY += 16;
+
+        writeParagraph(
+          blogTags.map((blogTag) => `#${blogTag}`).join("   "),
+          {
+            fontSize: 10,
+            fontStyle: "bold",
+            color: "#777777",
+            lineHeight: 14,
+            spacingAfter: 10,
+          }
+        );
+      }
+
+      // Nom de fichier propre
+      const safeName = String(blog?.title || "article")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+      doc.save(`${safeName || "article"}.pdf`);
+    } catch (err) {
+      console.error("Erreur export PDF :", err);
+    } finally {
+      setExportingId(null);
+    }
+  };
+
+  // ============================================================
+  // LOADING
+  // ============================================================
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#faf9f7] font-sans">
+        <div className="mx-auto max-w-4xl px-3 py-6">
+          <div className="overflow-hidden rounded-[24px] bg-[#0a0f1c] px-6 py-14 text-white md:px-12">
+            <div className="animate-pulse">
+              <div className="mx-auto mb-8 h-2 w-40 rounded bg-white/10" />
+              <div className="mx-auto h-10 max-w-2xl rounded bg-white/10" />
+              <div className="mx-auto mt-4 h-5 max-w-xl rounded bg-white/10" />
+            </div>
+          </div>
+
+          <div className="rounded-b-[24px] bg-white p-6 shadow-sm md:p-10">
+            <div className="animate-pulse space-y-5">
+              <div className="h-[300px] rounded-2xl bg-[#eee]" />
+              <div className="h-8 w-3/4 rounded bg-[#eee]" />
+              <div className="h-4 w-full rounded bg-[#eee]" />
+              <div className="h-4 w-5/6 rounded bg-[#eee]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================
+  // ERREUR
+  // ============================================================
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-[#faf9f7] px-4 py-20">
+        <div className="mx-auto max-w-2xl rounded-3xl border border-red-100 bg-white p-10 text-center shadow-sm">
+          <h1 className="font-playfair text-2xl font-black text-[#111]">
+            Impossible de charger le blog
+          </h1>
+
+          <p className="mt-3 text-[#777]">{error}</p>
+
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-6 rounded-full bg-[#0a0f1c] px-6 py-3 text-sm font-bold text-white"
+          >
+            Réessayer
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================
+  // PAGE
+  // ============================================================
 
   return (
     <div className="min-h-screen bg-[#faf9f7] font-sans">
-      <div className="mx-auto max-w-4xl px-3 py-6">
-        
-        {/* --- HEADER --- */}
-        <header className="relative overflow-hidden rounded-t-[24px] bg-[#111] px-6 py-14 md:px-12 border border-[#e7e7e7] border-b-0 text-white">
-          <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#B85C38]/10" />
-          <div className="absolute bottom-0 left-20 h-20 w-20 rounded-full bg-[#B85C38]/10" />
+      <div className="mx-auto max-w-6xl px-3 py-6">
+        {/* ======================================================
+            HEADER
+        ====================================================== */}
 
-          <div className="mb-8 flex items-center gap-4">
-            <div className="h-[1px] flex-1 bg-white/10" />
-            <span className="text-[10px] uppercase tracking-[0.2em] text-white/40">
-              Discipline & Management · Goorco
+        <header className="relative overflow-hidden rounded-t-[24px] border border-[#e7e7e7] border-b-0 bg-[#0a0f1c] px-6 py-14 text-white md:px-12">
+          <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-gradient-to-br from-blue-500/10 to-[#ff4da6]/10" />
+
+          <div className="absolute bottom-0 left-20 h-20 w-20 rounded-full bg-[#ff4da6]/10" />
+
+          <div className="relative mb-8">
+            <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ff4da6]">
+              Blog Goorco
             </span>
-            <div className="h-[1px] flex-1 bg-white/10" />
           </div>
 
-          <h1 className="relative font-serif text-3xl font-black leading-tight tracking-[-0.03em] md:text-5xl">
-            Coiffeurs : 10 Cartons Rouges <span className="italic text-[#E07A52]">qui tuent ton salon</span> et ton salaire
+          <h1 className="relative font-playfair text-3xl font-black leading-tight tracking-[-0.02em] md:text-5xl">
+            Conseils, métiers &{" "}
+            <span className="text-[#ff4da6]">
+              opportunités
+            </span>
           </h1>
 
-          <p className="mt-5 max-w-2xl font-serif text-lg italic leading-8 text-white/50">
-            🚨 Ici on ne flatte personne. On corrige ce qui bouffe tes revenus, ta réputation et l’avenir de ton équipe.
+          <p className="relative mt-5 max-w-2xl font-playfair text-lg italic leading-8 text-white/50">
+            Des conseils pratiques pour progresser, recruter,
+            développer son activité et construire une équipe solide.
           </p>
         </header>
 
-        {/* --- CONTENEUR DES DEUX BLOGS --- */}
-        <div className="bg-white border border-[#e7e7e7] rounded-b-[24px] shadow-sm divide-y divide-[#f1f1f1]">
-          
-          {/* BLOG 1 : TON SALON NE GRANDIT PAS */}
+        {/* ======================================================
+            FILTRES
+        ====================================================== */}
 
-            <section className="p-6 md:p-10">
+        <div className="border border-[#e7e7e7] border-t-0 bg-white px-6 py-5 md:px-12">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={() =>
+                setShowFilters((prev) => !prev)
+              }
+              className="relative flex items-center justify-center gap-2 rounded-full border border-[#e7e7e7] bg-white px-5 py-3 text-xs font-bold text-[#111] shadow-sm transition hover:border-[#0a0f1c]"
+            >
+              <SlidersHorizontal size={15} />
 
-            <img className="w-full h-[400px] md:h-[370px] object-cover rounded-2xl" src="/blimg.jpeg" alt="" />
-            <h2 className="text-xl md:text-2xl font-black text-[#111] leading-tight mb-6">
-              Recruter en salon de coiffure et esthétique en Côte d’Ivoire : attitude ou compétences déjà acquises ?
-            </h2>
-            
-            <div className="text-[#444] leading-relaxed space-y-4">
-              <p className="italic font-bold text-[#E07A52]">
-                *Le guide Goorco pour éviter les mauvais recrutements et bâtir une équipe stable*
-              </p>
-              
-              {!expandedBlog2 ? (
-                <button 
-                  onClick={() => setExpandedBlog2(true)}
-                  className="flex items-center gap-2 text-[#E07A52] font-bold hover:underline"
-                >
-                  Lire la suite <ChevronDown size={18} />
-                </button>
-              ) : (
-                <div className="space-y-6 pt-2">
-                  <p>En Côte d’Ivoire, 9 salons sur 10 perdent du temps et de l’argent sur le recrutement. Annonces postées sur Facebook, 50 candidatures non qualifiées, no-show à l’entretien, démission après 3 semaines.</p>
-                  <p>Le problème n’est pas le manque de coiffeuses ou d’esthéticiennes. C’est la façon de recruter.</p>
-                  <p>Chez Goorco, on accompagne les salons d’Abidjan, Yopougon, Cocody et Marcory à recruter plus vite et plus juste. Et la première question à se poser est simple :</p>
-                  <p className="font-bold underline italic">*Je recrute quelqu’un qui sait déjà tout faire, ou quelqu’un qui accepte d’apprendre et de s’adapter ?*</p>
+              Filtrer les articles
 
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">1. Les 2 profils qui se présentent en entretien</h3>
-                  <p><strong>*Le profil “déjà compétent”*</strong><br />
-                  Il maîtrise le dégradé, le lissage brésilien, la pose d’ongles, le soin visage. Il est opérationnel dès le jour 1.<br />
-                  *Avantage* : Tu gagnes du temps, pas besoin de former.<br />
-                  *Risque* : Il coûte cher, 120 000 à 180 000 F CFA/mois à Abidjan pour un senior. Il part vite si un autre salon propose 20 000 F de plus. Il accepte mal les méthodes différentes des siennes.</p>
-
-                  <p><strong>*Le profil “qui apprend et s’adapte”*</strong><br />
-                  Il a 1 à 3 ans d’expérience, maîtrise les bases, mais veut progresser. Il accepte qu’on corrige son geste, qu’on lui montre ta méthode salon.<br />
-                  *Avantage* : Plus loyal, moins cher, évolutif, reste 18 à 36 mois. Il devient ton meilleur élément.<br />
-                  *Risque* : Il te coûte 2 à 3 semaines de formation au départ.</p>
-                  <p>En CI, les salons qui durent choisissent le 2ème profil. La technique s’apprend. L’attitude, non.</p>
-
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">2. Ce qu’un recruteur doit regarder en entretien : la grille Goorco</h3>
-                  <p>Oublie le CV de 2 pages. Dans la coiffure et l’esthétique, 80% de l’info vient du test pratique et de 3 questions ciblées.</p>
-                  <p><strong>*A. Le test pratique de 10 minutes : pas de théorie*</strong><br />
-                  Fais-lui faire, ne lui demande pas de raconter.<br />
-                  - Coiffure : “Fais un dégradé bas sur cette tête d’entraînement”. Regarde la propreté, la vitesse, la tenue du ciseau.<br />
-                  - Esthétique : “Fais un nettoyage de peau sur ma main”. Regarde l’hygiène, le geste, l’écoute.<br />
-                  Si elle refuse, panique ou dit “j’ai pas mon matériel”, c’est un non. Un pro s’adapte avec ce qu’il a.</p>
-
-                  <p><strong>*B. 3 questions pour tester l’attitude et l’adaptabilité*</strong><br />
-                  Pose-les en français simple. L’objectif est de voir comment elle réagit à la correction et au changement.</p>
-                  <p>
-                    1. *“La dernière fois que ton responsable t’a corrigée, tu as fait quoi ?”*<br />
-                    Bon signe : “J’ai écouté, j’ai refait, maintenant c’est ma méthode”.<br />
-                    Mauvais signe : “C’était pas ma faute”, “Elle m’aimait pas”.
-                  </p>
-                  <p>
-                    2. *“Un client te demande une coupe que tu connais pas. Tu fais quoi ?”*<br />
-                    Bon signe : “Je dis que je vais me renseigner et je propose une alternative”.<br />
-                    Mauvais signe : “Je tente au pif” ou “Je refuse”.
-                  </p>
-                  <p>
-                    3. *“Dans 6 mois, qu’est-ce que tu veux savoir faire que tu ne sais pas faire aujourd’hui ?”*<br />
-                    Bon signe : Réponse précise. “Je veux apprendre le lissage brésilien”.<br />
-                    Mauvais signe : “Rien, je sais déjà tout”.
-                  </p>
-
-                  <p><strong>*C. La fiabilité : le filtre anti no-show*</strong><br />
-                  Les absences et les départs à 2 semaines tuent la rentabilité d’un salon. Demande : “Tu peux venir tester demain à 9h à Yopougon ?” Une réponse claire “Oui chef” vaut mieux qu’un “Je te dis demain”.</p>
-
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">3. La grille de notation à utiliser pour chaque candidate</h3>
-                  <p>Quand Goorco envoie un profil à un salon partenaire, on note sur 4 critères. Tu peux faire pareil :</p>
-                  <div className="overflow-hidden rounded-xl border border-[#ececec]">
-                    <div className="grid grid-cols-3 bg-[#faf9f7] p-4 font-bold border-b">
-                      <span className="col-span-1">Critère</span>
-                      <span className="col-span-1">Poids</span>
-                      <span className="col-span-1">Ce qu’on note</span>
-                    </div>
-                    <div className="grid grid-cols-3 p-4 border-b">
-                      <span className="font-bold">Technique de base</span>
-                      <span>30%</span>
-                      <span>Test pratique fait sur place</span>
-                    </div>
-                    <div className="grid grid-cols-3 p-4 border-b font-bold text-[#B85C38]">
-                      <span>Attitude et apprentissage</span>
-                      <span>40%</span>
-                      <span>Réponses aux questions, capacité à accepter une correction</span>
-                    </div>
-                    <div className="grid grid-cols-3 p-4 border-b">
-                      <span className="font-bold">Fiabilité et ponctualité</span>
-                      <span>20%</span>
-                      <span>Ponctualité, réponse au téléphone, clarté sur la dispo</span>
-                    </div>
-                    <div className="grid grid-cols-3 p-4">
-                      <span className="font-bold">Fit équipe et salon</span>
-                      <span>10%</span>
-                      <span>Entente avec l’équipe, présentation, langage</span>
-                    </div>
-                  </div>
-                  <p>Une candidate à 2/5 sur l’attitude ne passera pas, même avec une technique à 5/5. Un mauvais comportement détruit l’ambiance du salon.</p>
-
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">4. Le rôle de Goorco : te faire gagner du temps</h3>
-                  <p>En Côte d’Ivoire, un patron de salon n’a pas de temps à perdre en tri de CV. Notre process avant de t’envoyer un profil :</p>
-                  <p>
-                    1. *Appel de pré-qualification 3 min* : Lieu d’habitation, salaire souhaité, dispo pour test demain.<br />
-                    2. *Vocal de présentation 30s* : La candidate se présente en vocal WhatsApp. Tu entends si elle est sérieuse avant même de la voir.<br />
-                    3. *Vérification rapide* : Un appel à l’ancien salon pour confirmer ponctualité et comportement.
-                  </p>
-                  <p>Résultat : tu reçois 2 profils max, déjà filtrés, prêts pour le test pratique.</p>
-
-                  <div className="border-t pt-6 mt-6">
-                    <p className="font-bold">*À retenir*</p>
-                    <p>Recrute sur l’attitude, forme sur la technique. En Côte d’Ivoire, un staff qui accepte d’apprendre et qui reste 18 mois vaut plus qu’un “expert” qui part au bout de 2 mois pour 20 000 F de plus.</p>
-                    <p>Tu veux recevoir la grille d’entretien Goorco en PDF 1 page à imprimer pour ton salon ? Contacte-nous sur WhatsApp et on te l’envoie gratuitement.</p>
-                  </div>
-
-                  <button 
-                    onClick={() => setExpandedBlog2(false)}
-                    className="flex items-center gap-2 text-[#777] font-bold hover:underline pt-4"
-                  >
-                    Réduire <ChevronUp size={18} />
-                  </button>
-                </div>
+              {activeFiltersCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ff4da6] px-1 text-[10px] font-bold text-white">
+                  {activeFiltersCount}
+                </span>
               )}
-            </div>
-          </section>
-          <section className="p-6 md:p-10">
-            <div className="max-w-5xl mx-auto px-6 mb-16">
-  <img 
-    src="/entre.png" 
-    alt="" 
-    className="w-full h-[400px] md:h-[510px] object-cover rounded-2xl"
-  />
-</div>
-       
-            <h2 className="text-xl md:text-2xl font-black text-[#111] leading-tight mb-6">
-              Titre : Ton salon de coiffure ne grandit pas ? Le problème, c’est l’équipe, pas le local
-            </h2>
-            
-            <div className="text-[#444] leading-relaxed space-y-4">
-              <p className="text-lg font-bold">
-                ✂️ Ton salon est plein. Les clients affluent. Tu as la vision, les idées, les moyens. Et pourtant tu stagnes.
-              </p>
-              
-              {!expandedBlog1 ? (
-                <button 
-                  onClick={() => setExpandedBlog1(true)}
-                  className="flex items-center gap-2 text-[#E07A52] font-bold hover:underline"
-                >
-                  Lire la suite <ChevronDown size={18} />
-                </button>
-              ) : (
-                <div className="space-y-6 pt-2">
-                  <p>Hier matin, un patron de salon m’a écrit exactement ça :</p>
-                  <p className="italic bg-[#faf9f7] p-4 rounded-xl border-l-4 border-[#B85C38]">
-                    “J’ai des coiffeurs, mais pas de coiffeurs fiables, pros, autonomes. Je refuse des clients. Je repousse des projets. Je me retrouve seul à tout faire, et l’équipe que je rêve de construire reste un rêve.”
-                  </p>
-                  <p>
-                    Ça te parle ? Normal. En Côte d’Ivoire, 80% du recrutement se fait au bouche-à-oreille + WhatsApp. Zéro process, zéro filtre. Résultat : tu passes ta journée à éteindre des incendies au lieu de bâtir.
-                  </p>
-                  <p>Voici pourquoi, et comment inverser la tendance.</p>
+            </button>
 
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">1. Le vrai blocage : mentalité et formation, pas la main-d’œuvre</h3>
-                  <p>Le marché CI n’a pas un manque de coiffeurs. Il a un manque de coiffeurs qui veulent rester, apprendre, et respecter le client.</p>
-                  <p>Beaucoup veulent le résultat sans passer par l’apprentissage. Ils maîtrisent 2 coupes, demandent 150k/mois, et partent pour 20k de plus dès que l’occasion se présente. Toi tu veux bâtir un empire. Eux veulent un salaire. Le mismatch est là.</p>
-                  <p>Rester en mode “j’attends le coiffeur parfait” = rester bloqué. Le coiffeur parfait n’existe pas. Il se fabrique.</p>
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs font-bold text-[#ff4da6] hover:underline sm:ml-1"
+              >
+                Réinitialiser
+              </button>
+            )}
+          </div>
 
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">2. Passe de “recruter” à “former” : ton seul levier de croissance en CI</h3>
-                  <p>Les salons qui explosent à Abidjan ne trouvent pas des stars. Ils les construisent. Voilà ce qui marche :</p>
-                  <p><strong>*1. Arrête d’attendre le profil prêt à l’emploi*</strong><br />
-                  Un senior à 180k/mois qui bouge tous les 2 mois te coûte plus cher qu’un junior à former. Vise 2-3 ans d’exp, maîtrise des bases, et surtout : attitude ok, habite à 20 min du salon, veut apprendre le lissage, le tissage, le gel.</p>
-                  <p><strong>*2. Crée ton test pratique de 10 min*</strong><br />
-                  Pas de CV de 2 pages. Fais venir la candidate et dis : “Fais-moi un dégradé bas sur cette tête. Je regarde la propreté, la vitesse, la tenue du ciseau.” Si elle refuse ou dit “j’ai pas mon matos”, out. Un pro s’adapte.</p>
-                  <p><strong>*3. Filtre l’attitude en 2 questions*</strong><br />
-                  - “La dernière fois que le patron t’a corrigée, tu as fait quoi ?”<br />
-                  Bon signe : “J’ai écouté, j’ai refait.”<br />
-                  - “Client demande une coupe que tu connais pas, tu fais quoi ?”<br />
-                  Bon signe : “Je propose autre chose et je me renseigne.”<br />
-                  En CI, l’attitude reste. La technique se forme.</p>
+          {showFilters && (
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {/* ==================================================
+                  RECHERCHE
+              ================================================== */}
 
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">3. Bâtis ton système, pas juste ton équipe</h3>
-                  <p>Tant que tu délègues pas, tu restes l’employé de ton salon.</p>
-                  <p><strong>*Forme en interne avec tes méthodes*</strong> : Documente 3 coupes phares, 1 protocole d’accueil, 1 standard d’hygiène. Même 2 pages A4 suffisent.</p>
-                  <p><strong>*Attire des motivés, pas des expérimentés*</strong> : Un gars qui veut apprendre le brésilien et qui habite Yopougon vaut 3 stars qui viennent de Marcory à 1h30 de transport.</p>
-                  <p><strong>*Crée une culture d’excellence*</strong> : Récompense la ponctualité, la propreté, le client satisfait. 5k F CFA de prime par mois pour 0 retard coûte moins cher qu’un client perdu.</p>
-                  <p>Le marché ne te donnera pas l’équipe que tu veux. Fabrique-la.</p>
+              <div>
+                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#999]">
+                  Rechercher
+                </label>
 
-                  <h3 className="font-black text-[#111] text-lg uppercase pt-4">4. Ton salon devient un centre de talents</h3>
-                  <p>Les meilleurs salons de demain ne seront pas ceux qui attendent. Ce seront ceux qui forment.</p>
-                  <p>Quand tu formes, 3 choses changent :<br />
-                  1. Tu arrêtes de refuser des clients. Ton équipe suit.<br />
-                  2. Tu passes de gérant à dirigeant. Tu délègues l’opérationnel.<br />
-                  3. Ton salon devient une référence. Les bons profils viennent à toi.</p>
-                  <p>Ce que tu fais aujourd’hui en urgence, un staff formé le fait demain sans toi.</p>
+                <div className="relative">
+                  <Search
+                    size={15}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#999]"
+                  />
 
-                  <div className="bg-[#111] text-white p-6 rounded-2xl my-6">
-                    <p className="font-bold">*En résumé* :</p>
-                    <p className="italic">Ton salon ne grandit pas à cause du local. Il grandit quand ton équipe grandit. Arrête d’attendre. Crée ton système de recrutement + formation en 15 min par candidat. Les salons qui passent au niveau supérieur en CI sont ceux qui bâtissent l’équipe qu’ils n’ont jamais trouvée.</p>
-                  </div>
-
-                  <button 
-                    onClick={() => setExpandedBlog1(false)}
-                    className="flex items-center gap-2 text-[#777] font-bold hover:underline pt-4"
-                  >
-                    Réduire <ChevronUp size={18} />
-                  </button>
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) =>
+                      setSearch(e.target.value)
+                    }
+                    placeholder="Rechercher un article..."
+                    className="w-full rounded-xl border border-[#e7e7e7] bg-[#faf9f7] py-2.5 pl-9 pr-4 text-sm font-medium outline-none focus:border-[#0a0f1c]"
+                  />
                 </div>
-              )}
-            </div>
-          </section>
+              </div>
 
-          {/* BLOG 2 : RECRUTER EN SALON DE COIFFURE ET ESTHÉTIQUE */}
-        
+              {/* ==================================================
+                  CATÉGORIE
+              ================================================== */}
+
+              <div>
+                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#999]">
+                  Catégorie
+                </label>
+
+                <select
+                  value={category}
+                  onChange={(e) =>
+                    setCategory(e.target.value)
+                  }
+                  className="w-full rounded-xl border border-[#e7e7e7] bg-[#faf9f7] px-4 py-2.5 text-sm font-medium outline-none"
+                >
+                  <option value="">
+                    Toutes les catégories
+                  </option>
+
+                  {availableCategories.map(
+                    (item) => (
+                      <option
+                        key={item}
+                        value={item}
+                      >
+                        {item}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+
+              {/* ==================================================
+                  TAG
+              ================================================== */}
+
+              <div>
+                <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#999]">
+                  Tag
+                </label>
+
+                <select
+                  value={tag}
+                  onChange={(e) =>
+                    setTag(e.target.value)
+                  }
+                  className="w-full rounded-xl border border-[#e7e7e7] bg-[#faf9f7] px-4 py-2.5 text-sm font-medium outline-none"
+                >
+                  <option value="">
+                    Tous les tags
+                  </option>
+
+                  {availableTags.map(
+                    (item) => (
+                      <option
+                        key={item}
+                        value={item}
+                      >
+                        #{item}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* --- FOOTER --- */}
-        <footer className="mt-12 rounded-[28px] bg-[#111] px-6 py-12 text-center md:px-12 border border-[#e7e7e7]">
-          <h2 className="font-serif text-3xl font-black leading-tight text-white md:text-5xl">
-            Ton salon grandit quand <br />
-            <span className="text-[#E07A52]">ton équipe grandit.</span>
+        {/* ======================================================
+            ARTICLES
+        ====================================================== */}
+
+        <div className="divide-y divide-[#f1f1f1] rounded-b-[24px] border border-[#e7e7e7] border-t-0 bg-white shadow-sm">
+          {filteredBlogs.length === 0 ? (
+            <div className="px-6 py-20 text-center md:px-10">
+              <h2 className="font-playfair text-2xl font-black text-[#111]">
+                {blogs.length === 0
+                  ? "Aucun article disponible"
+                  : "Aucun article ne correspond à ces filtres"}
+              </h2>
+
+              <p className="mt-3 text-[#777]">
+                {blogs.length === 0
+                  ? "Les prochains articles seront bientôt disponibles."
+                  : "Essayez une autre catégorie, un autre tag ou une autre recherche."}
+              </p>
+
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-6 rounded-full bg-[#0a0f1c] px-6 py-3 text-sm font-bold text-white"
+                >
+                  Voir tous les articles
+                </button>
+              )}
+            </div>
+          ) : (
+            filteredBlogs.map((blog) => {
+              const id =
+                blog?._id ||
+                blog?.id ||
+                blog?.slug;
+
+              const expanded =
+                expandedBlogs[id] === true;
+
+              const premium =
+                isPremium(blog);
+
+              const video =
+                hasVideo(blog);
+
+              const previewDuration =
+                getPreviewDuration(blog);
+
+              const blogTags =
+                getBlogTags(blog);
+
+              const isExportingThis =
+                exportingId === id;
+
+              return (
+                <article
+                  key={id}
+                  className="p-6 md:p-10"
+                >
+                  {/* ==================================================
+                      IMAGE
+                  ================================================== */}
+
+                  <div className="relative mb-8 overflow-hidden rounded-2xl">
+                    <img
+                      src={getCoverImage(blog)}
+                      alt={
+                        blog?.coverImage?.alt ||
+                        blog?.title ||
+                        "Article Goorco"
+                      }
+                      className="h-[280px] w-full object-cover transition duration-500 hover:scale-[1.02] md:h-[420px]"
+                    />
+
+                    {/* CATÉGORIE */}
+
+                    {blog?.category && (
+                      <div className="absolute left-4 top-4 rounded-full bg-[#0a0f1c]/90 px-4 py-2 text-xs font-bold text-white backdrop-blur">
+                        {getCategoryLabel(blog)}
+                      </div>
+                    )}
+
+                    {/* PREMIUM */}
+
+                    {premium && (
+                      <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-[#ff4da6] px-4 py-2 text-xs font-bold text-white">
+                        <Lock size={13} />
+                        Premium
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ==================================================
+                      META
+                  ================================================== */}
+
+                  <div className="mb-4 flex flex-wrap items-center gap-4 text-xs text-[#999]">
+                    {blog?.publishedAt && (
+                      <span>
+                        {formatDate(
+                          blog.publishedAt
+                        )}
+                      </span>
+                    )}
+
+                    {blog?.readingTime > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Clock3 size={14} />
+                        {blog.readingTime} min
+                      </span>
+                    )}
+
+                    {video && (
+                      <span className="flex items-center gap-1">
+                        <Play size={14} />
+                        Vidéo
+                      </span>
+                    )}
+                  </div>
+
+                  {/* ==================================================
+                      TAGS
+                  ================================================== */}
+
+                  {blogTags.length > 0 && (
+                    <div className="mb-4 flex flex-wrap gap-2">
+                      {blogTags.map(
+                        (blogTag) => (
+                          <button
+                            key={blogTag}
+                            type="button"
+                            onClick={() =>
+                              setTag(blogTag)
+                            }
+                            className="rounded-full bg-[#faf9f7] px-3 py-1 text-[11px] font-bold text-[#777] transition hover:bg-[#ff4da6]/10 hover:text-[#ff4da6]"
+                          >
+                            #{blogTag}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
+
+                  {/* ==================================================
+                      TITRE + EXPORT PDF
+                  ================================================== */}
+
+                  <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+                    <h2 className="font-playfair text-xl font-black leading-tight text-[#111] md:text-3xl">
+                      {blog?.title}
+                    </h2>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportBlogToPDF(blog)
+                      }
+                      disabled={isExportingThis}
+                      className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#e7e7e7] bg-white px-4 py-2 text-xs font-bold text-[#0a0f1c] transition hover:border-[#0a0f1c] disabled:opacity-50"
+                    >
+                      {premium && !isRegistered() ? (
+                        <Lock size={13} />
+                      ) : (
+                        <Download size={13} />
+                      )}
+                      {isExportingThis
+                        ? "Génération..."
+                        : "Exporter en PDF"}
+                    </button>
+                  </div>
+
+                  {/* ==================================================
+                      EXTRAIT
+                  ================================================== */}
+
+                  {blog?.excerpt && (
+                    <p className="mb-5 text-lg leading-8 text-[#555]">
+                      {blog.excerpt}
+                    </p>
+                  )}
+
+                  {/* ==================================================
+                      VIDÉO
+                  ================================================== */}
+
+                  {video && (
+                    <div className="mb-8 overflow-hidden rounded-2xl border border-[#eee] bg-[#0a0f1c]">
+                      {premium ? (
+                        <div className="relative">
+                          <img
+                            src={
+                              blog?.video
+                                ?.thumbnail ||
+                              getCoverImage(
+                                blog
+                              )
+                            }
+                            alt=""
+                            className="h-[220px] w-full object-cover opacity-70 md:h-[350px]"
+                          />
+
+                          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 px-6 text-center">
+                            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#ff4da6] text-white">
+                              <Lock size={22} />
+                            </div>
+
+                            <h3 className="font-playfair text-xl font-black text-white">
+                              Formation vidéo
+                              premium
+                            </h3>
+
+                            {previewDuration >
+                              0 && (
+                              <p className="mt-2 text-sm text-white/70">
+                                Aperçu gratuit :{" "}
+                                {Math.floor(
+                                  previewDuration /
+                                    60
+                                )}{" "}
+                                min
+                              </p>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  !isRegistered()
+                                ) {
+                                  setShowUnlockModal(
+                                    true
+                                  );
+                                }
+                              }}
+                              className="mt-5 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#0a0f1c] transition hover:scale-[1.02]"
+                            >
+                              Voir la formation
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <video
+                          controls
+                          preload="metadata"
+                          className="h-auto max-h-[500px] w-full"
+                          poster={
+                            blog?.video
+                              ?.thumbnail ||
+                            getCoverImage(
+                              blog
+                            )
+                          }
+                        >
+                          <source
+                            src={
+                              blog.video.url
+                            }
+                          />
+
+                          Votre navigateur ne
+                          prend pas en charge la
+                          lecture vidéo.
+                        </video>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ==================================================
+                      CONTENU
+                  ================================================== */}
+
+                  <div className="leading-relaxed text-[#444]">
+                    {!expanded ? (
+                      <div>
+                        {getContent(blog) ? (
+                          <p className="line-clamp-4">
+                            {getContent(blog)}
+                          </p>
+                        ) : (
+                          <p className="italic text-[#888]">
+                            Aucun aperçu
+                            disponible.
+                          </p>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleBlog(blog)
+                          }
+                          className="mt-5 flex items-center gap-2 font-bold text-[#ff4da6] hover:underline"
+                        >
+                          {premium &&
+                          !isRegistered() ? (
+                            <>
+                              <Lock
+                                size={16}
+                              />
+                              Débloquer la
+                              suite
+                            </>
+                          ) : (
+                            <>
+                              Lire la suite
+                              <ChevronDown
+                                size={18}
+                              />
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-6 pt-2">
+                        {renderContent(blog)}
+
+                        {/* TAGS */}
+
+                        {blogTags.length >
+                          0 && (
+                          <div className="flex flex-wrap gap-2 border-t pt-6">
+                            {blogTags.map(
+                              (blogTag) => (
+                                <button
+                                  type="button"
+                                  key={
+                                    blogTag
+                                  }
+                                  onClick={() =>
+                                    setTag(
+                                      blogTag
+                                    )
+                                  }
+                                  className="rounded-full bg-[#faf9f7] px-3 py-1 text-xs font-semibold text-[#777] transition hover:bg-[#ff4da6]/10 hover:text-[#ff4da6]"
+                                >
+                                  #
+                                  {blogTag}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        )}
+
+                        {/* RÉDUIRE */}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleBlog(blog)
+                          }
+                          className="flex items-center gap-2 pt-4 font-bold text-[#777] hover:underline"
+                        >
+                          Réduire
+                          <ChevronUp size={18} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+
+        {/* ======================================================
+            RESSOURCES PDF
+        ====================================================== */}
+
+        {(resourcesLoading ||
+          resources.length > 0) && (
+          <section className="mt-12 rounded-[28px] border border-[#e7e7e7] bg-white p-6 shadow-sm md:p-10">
+            <div className="mb-6">
+              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#ff4da6]">
+                Centre de ressources
+              </span>
+
+              <h2 className="mt-2 font-playfair text-2xl font-black text-[#111] md:text-3xl">
+                Guides & fiches PDF
+              </h2>
+
+              <p className="mt-2 text-[#777]">
+                Fiches d'hygiène, guides de démarrage gratuits et
+                manuels de formation experts à télécharger.
+              </p>
+            </div>
+
+            {resourcesLoading ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({
+                  length: 3,
+                }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="animate-pulse rounded-2xl border border-[#eee] p-5"
+                  >
+                    <div className="h-11 w-11 rounded-xl bg-[#eee]" />
+
+                    <div className="mt-4 h-3 w-16 rounded bg-[#eee]" />
+
+                    <div className="mt-2 h-4 w-3/4 rounded bg-[#eee]" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {resources.map((resource) => {
+                  const resId =
+                    resource?._id ||
+                    resource?.id;
+
+                  const paid =
+                    resource?.accessType ===
+                      "premium" ||
+                    Boolean(
+                      resource?.isPaid
+                    );
+
+                  const locked =
+                    paid &&
+                    !isRegistered();
+
+                  return (
+                    <div
+                      key={resId}
+                      className="flex items-start gap-4 rounded-2xl border border-[#eee] p-5 transition hover:border-[#0a0f1c]/20"
+                    >
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#faf9f7]">
+                        <FileText
+                          size={20}
+                          className="text-[#0a0f1c]"
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                            paid
+                              ? "bg-[#ff4da6]/10 text-[#ff4da6]"
+                              : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {paid
+                            ? "Payant"
+                            : "Gratuit"}
+                        </span>
+
+                        <h3 className="mt-2 line-clamp-2 text-sm font-bold text-[#111]">
+                          {resource?.title ||
+                            "Document sans titre"}
+                        </h3>
+
+                        {locked ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowUnlockModal(
+                                true
+                              )
+                            }
+                            className="mt-3 flex items-center gap-1.5 text-xs font-bold text-[#ff4da6] hover:underline"
+                          >
+                            <Lock size={13} />
+                            Débloquer
+                          </button>
+                        ) : (
+                          <a
+                            href={
+                              resource?.fileUrl
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-3 flex items-center gap-1.5 text-xs font-bold text-[#0a0f1c] hover:underline"
+                          >
+                            <Download
+                              size={13}
+                            />
+                            Télécharger
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ======================================================
+            FOOTER
+        ====================================================== */}
+
+        <footer className="mt-12 rounded-[28px] border border-[#e7e7e7] bg-[#0a0f1c] px-6 py-12 text-center md:px-12">
+          <h2 className="font-playfair text-3xl font-black leading-tight text-white md:text-5xl">
+            Apprends.
+            <br />
+            <span className="text-[#ff4da6]">
+              Progresse. Construis.
+            </span>
           </h2>
+
           <p className="mx-auto mt-6 max-w-2xl text-[15px] leading-8 text-white/70">
-            Recrute sur l’attitude, forme sur la technique. Besoin de la grille d'entretien PDF ? Contacte-nous.
+            Des conseils pratiques, des formations et des opportunités
+            pour faire évoluer ton activité et ta carrière.
           </p>
-          <button className="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#25D366] px-8 py-4 text-sm font-bold text-white transition hover:scale-[1.02] hover:bg-[#1ebe5d] md:w-auto">
+
+          <button
+            type="button"
+            className="mt-8 inline-flex w-full items-center justify-center gap-3 rounded-full bg-[#25D366] px-8 py-4 text-sm font-bold text-white transition hover:scale-[1.02] hover:bg-[#1ebe5d] md:w-auto"
+          >
             <MessageCircle size={18} />
-            Obtenir la grille gratuite sur WhatsApp
+            Nous contacter sur WhatsApp
           </button>
         </footer>
-
       </div>
+
+      {/* ==========================================================
+          POP-UP D'INSCRIPTION
+      ========================================================== */}
+
+      {showUnlockModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-4"
+          onClick={() =>
+            setShowUnlockModal(false)
+          }
+        >
+          <div
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+            className="relative w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                setShowUnlockModal(false)
+              }
+              aria-label="Fermer"
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-[#999] transition hover:bg-[#faf9f7] hover:text-[#111]"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#ff4da6]/10">
+              <Lock
+                size={24}
+                className="text-[#ff4da6]"
+              />
+            </div>
+
+            <h3 className="font-playfair text-2xl font-black text-[#111]">
+              Inscription gratuite requise
+            </h3>
+
+            <p className="mt-3 text-sm leading-6 text-[#777]">
+              Crée un compte gratuit sur Goorco pour débloquer
+              l'intégralité de cette formation et suivre ta progression
+              dans ton espace membre.
+            </p>
+
+            <div className="mt-6 flex flex-col gap-3">
+              <Link
+                to="/inscription"
+                className="rounded-full bg-[#0a0f1c] px-6 py-3 text-sm font-bold text-white transition hover:scale-[1.02]"
+              >
+                S'inscrire gratuitement
+              </Link>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setShowUnlockModal(
+                    false
+                  )
+                }
+                className="text-sm font-semibold text-[#777] hover:underline"
+              >
+                Plus tard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
