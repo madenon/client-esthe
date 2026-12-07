@@ -8,10 +8,9 @@ export const axiosInstance = axios.create({
   baseURL:
     import.meta.env.MODE === "development"
       ? "http://localhost:4000/api/v1"
-      : "http://localhost:4000/api/v1",
+      : "https://esthe-backend.onrender.com/api/v1",
 
   withCredentials: true,
-
   timeout: 120000,
 });
 
@@ -19,8 +18,6 @@ export const axiosInstance = axios.create({
 // CLERK TOKEN
 // ============================================================
 
-// On ne peut pas utiliser useAuth() directement ici.
-// Le composant React va fournir getToken().
 let clerkGetTokenFn = null;
 
 export const setClerkTokenGetter = (getToken) => {
@@ -34,17 +31,9 @@ export const setClerkTokenGetter = (getToken) => {
 axiosInstance.interceptors.request.use(
   async (config) => {
     try {
-      // --------------------------------------------------------
-      // Initialiser les headers
-      // --------------------------------------------------------
-
       if (!config.headers) {
         config.headers = {};
       }
-
-      // --------------------------------------------------------
-      // Récupérer le token Clerk
-      // --------------------------------------------------------
 
       if (clerkGetTokenFn) {
         const token = await clerkGetTokenFn();
@@ -64,10 +53,7 @@ axiosInstance.interceptors.request.use(
       return Promise.reject(error);
     }
   },
-
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
 // ============================================================
@@ -75,15 +61,8 @@ axiosInstance.interceptors.request.use(
 // ============================================================
 
 axiosInstance.interceptors.response.use(
-  (response) => {
-    return response;
-  },
-
+  (response) => response,
   async (error) => {
-    // --------------------------------------------------------
-    // Erreur d'authentification
-    // --------------------------------------------------------
-
     if (error.response?.status === 401) {
       console.warn("🔒 Session Clerk invalide ou expirée.");
     }
