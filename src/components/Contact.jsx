@@ -30,12 +30,15 @@ const offices = [
 
 const Contact = () => {
   const [selectedOffice, setSelectedOffice] = useState(0);
+
   const activeOffice = offices[selectedOffice];
 
+  // URL Google Maps intégrée
   const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(
     activeOffice.address
   )}&output=embed`;
 
+  // URL Google Maps pour ouvrir l'itinéraire
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     activeOffice.address
   )}`;
@@ -77,7 +80,10 @@ const Contact = () => {
                 key={office.country}
                 initial={{ opacity: 0, x: -30 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.2, duration: 0.5 }}
+                transition={{
+                  delay: index * 0.2,
+                  duration: 0.5,
+                }}
                 onClick={() => setSelectedOffice(index)}
                 role="button"
                 tabIndex={0}
@@ -99,18 +105,27 @@ const Contact = () => {
                 </div>
 
                 <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#071A2B] sm:text-xl">
-                  <MapPin className="shrink-0 text-orange-500" size={19} />
+                  <MapPin
+                    className="shrink-0 text-orange-500"
+                    size={19}
+                  />
                   {office.city}
                 </h3>
 
                 <div className="mb-6 space-y-3">
                   <div className="flex items-center gap-3 text-sm text-slate-600">
-                    <Phone size={16} className="shrink-0 text-orange-500" />
+                    <Phone
+                      size={16}
+                      className="shrink-0 text-orange-500"
+                    />
                     <span>{office.phone}</span>
                   </div>
 
                   <div className="flex items-center gap-3 text-sm text-slate-600">
-                    <Mail size={16} className="shrink-0 text-orange-500" />
+                    <Mail
+                      size={16}
+                      className="shrink-0 text-orange-500"
+                    />
                     <span>{office.email}</span>
                   </div>
                 </div>
@@ -144,6 +159,7 @@ const Contact = () => {
             transition={{ duration: 0.4 }}
             className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2"
           >
+            {/* EN-TÊTE */}
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
               <div className="min-w-0">
                 <div className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -151,8 +167,13 @@ const Contact = () => {
                 </div>
 
                 <h3 className="flex items-center gap-2 text-base font-bold text-[#071A2B] sm:text-lg">
-                  <MapPin size={18} className="shrink-0 text-orange-500" />
-                  <span className="truncate">{activeOffice.city}</span>
+                  <MapPin
+                    size={18}
+                    className="shrink-0 text-orange-500"
+                  />
+                  <span className="truncate">
+                    {activeOffice.city}
+                  </span>
                 </h3>
               </div>
 
@@ -163,19 +184,24 @@ const Contact = () => {
                 className="flex shrink-0 items-center gap-2 text-xs font-semibold text-orange-600 hover:text-orange-700 sm:text-sm"
               >
                 <ExternalLink size={16} />
-                <span className="hidden sm:inline">Itinéraire</span>
+                <span className="hidden sm:inline">
+                  Itinéraire
+                </span>
               </a>
             </div>
 
-            {/* IMPORTANT : hauteur explicite pour afficher la carte */}
+            {/* GOOGLE MAPS */}
             <div className="relative h-[350px] w-full bg-slate-100 sm:h-[450px] lg:h-[550px]">
               <iframe
-                key={selectedOffice}
+                key={activeOffice.address}
                 title={`Localisation bureau ${activeOffice.city}`}
                 src={mapUrl}
                 width="100%"
                 height="100%"
-                style={{ border: 0, display: "block" }}
+                style={{
+                  border: 0,
+                  display: "block",
+                }}
                 allowFullScreen
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
@@ -183,6 +209,7 @@ const Contact = () => {
               />
             </div>
 
+            {/* PIED DE CARTE */}
             <div className="flex items-center justify-between gap-3 bg-white px-4 py-4">
               <div className="flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" />
