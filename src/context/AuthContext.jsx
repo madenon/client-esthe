@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useCallback,
 } from "react";
 
 import {
@@ -34,6 +35,26 @@ const extractUser = (response) => {
 };
 
 // ============================================================
+// HELPER : DIAGNOSTIC ERREUR
+// ============================================================
+
+const getErrorDetails = (error) => {
+  return {
+    message: error?.message || "Erreur inconnue",
+    code: error?.code || null,
+    status: error?.response?.status || null,
+    response: error?.response?.data || null,
+    url: error?.config?.url || null,
+    method: error?.config?.method || null,
+    online:
+      typeof navigator !== "undefined"
+        ? navigator.onLine
+        : null,
+    hasResponse: !!error?.response,
+  };
+};
+
+// ============================================================
 // PROVIDER
 // ============================================================
 
@@ -59,6 +80,8 @@ export const AuthProvider = ({ children }) => {
   const {
     data: user = null,
     isLoading: isCheckingAuth,
+    isError,
+    error: authError,
     refetch: refreshUser,
   } = useQuery({
     queryKey: AUTH_QUERY_KEY,
@@ -83,82 +106,88 @@ export const AuthProvider = ({ children }) => {
           "========== AUTH /ME =========="
         );
 
-        console.log(
-          "Response :",
-          response.data
-        );
-
-        console.log(
-          "User :",
-          currentUser
-        );
-
-        console.log(
-          "User ID :",
-          currentUser?.id
-        );
-
-        console.log(
-          "Role :",
-          currentUser?.role
-        );
-
-        console.log(
-          "Admin :",
-          currentUser?.isAdmin
-        );
+        console.log("Response :", response.data);
+        console.log("User :", currentUser);
+        console.log("User ID :", currentUser?.id);
+        console.log("Role :", currentUser?.role);
+        console.log("Admin :", currentUser?.isAdmin);
 
         console.log(
           "=============================="
         );
 
+        setIsOffline(false);
+
         return currentUser;
+
       } catch (error) {
+
         // ----------------------------------------------------
-        // PAS CONNECTÉ
+        // UTILISATEUR NON CONNECTÉ
         // ----------------------------------------------------
 
-        if (
-          error?.response?.status === 401
-        ) {
+        if (error?.response?.status === 401) {
           console.log(
-            "ℹ️ Aucun utilisateur connecté."
+            "ℹ️ Aucun utilisateur connecté (401)."
           );
 
           return null;
         }
 
+        // ----------------------------------------------------
+        // ERREUR RÉSEAU / CORS / SERVEUR
+        // ----------------------------------------------------
+
+        const details = getErrorDetails(error);
+
         console.error(
-          "❌ Erreur /auth/me :",
-          error?.response?.data ||
-            error?.message ||
-            error
+          "❌ ERREUR AUTH /ME",
+          details
         );
 
-        return null;
+        if (
+          typeof navigator !== "undefined" &&
+          !navigator.onLine
+        ) {
+          setIsOffline(true);
+        }
+
+        // Important : React Query doit connaître l'erreur.
+        throw error;
       }
     },
 
     // --------------------------------------------------------
-    // NE PAS EXÉCUTER APRÈS LOGOUT
+    // CONFIGURATION
     // --------------------------------------------------------
 
     enabled: !logoutStarted,
 
     retry: false,
 
-    // Évite de refaire /auth/me inutilement
     refetchOnWindowFocus: false,
 
-    // L'utilisateur reste frais pendant 1 minute
     staleTime: 60_000,
   });
+
+  // ==========================================================
+  // IDENTIFICATION ERREUR RÉSEAU
+  // ==========================================================
+
+  const isNetworkError =
+    isError &&
+    (
+      !authError?.response ||
+      authError?.code === "ERR_NETWORK" ||
+      authError?.code === "ECONNABORTED"
+    );
 
   // ==========================================================
   // ONLINE / OFFLINE
   // ==========================================================
 
   useEffect(() => {
+
     const handleOnline = () => {
       console.log("🌐 Internet disponible.");
 
@@ -196,29 +225,30 @@ export const AuthProvider = ({ children }) => {
         handleOffline
       );
     };
-  }, [
-    refreshUser,
-    logoutStarted,
-  ]);
+
+  }, [refreshUser, logoutStarted]);
 
   // ==========================================================
   // METTRE USER DANS REACT QUERY
   // ==========================================================
 
-  const setAuthenticatedUser = (newUser) => {
-    if (!newUser) {
-      return;
-    }
+  const setAuthenticatedUser = useCallback(
+    (newUser) => {
 
-    if (logoutStarted) {
-      return;
-    }
+      if (!newUser || logoutStarted) {
+        return;
+      }
 
-    queryClient.setQueryData(
-      AUTH_QUERY_KEY,
-      newUser
-    );
-  };
+      queryClient.setQueryData(
+        AUTH_QUERY_KEY,
+        newUser
+      );
+
+      setIsOffline(false);
+
+    },
+    [queryClient, logoutStarted]
+  );
 
   // ==========================================================
   // SIGNUP
@@ -232,35 +262,33 @@ export const AuthProvider = ({ children }) => {
     telephone,
     role,
   }) => {
+
     if (logoutStarted) {
       return null;
     }
 
     try {
-      const response =
-        await axiosInstance.post(
-          "/auth/signup",
-          {
-            name,
-            username,
-            email,
-            password,
-            telephone,
-            role,
-          }
-        );
 
-      if (
-        !response?.data?.success
-      ) {
+      const response = await axiosInstance.post(
+        "/auth/signup",
+        {
+          name,
+          username,
+          email,
+          password,
+          telephone,
+          role,
+        }
+      );
+
+      if (!response?.data?.success) {
         throw new Error(
           response?.data?.message ||
-            "Impossible de créer le compte."
+          "Impossible de créer le compte."
         );
       }
 
-      const newUser =
-        extractUser(response);
+      const newUser = extractUser(response);
 
       if (!newUser) {
         throw new Error(
@@ -268,13 +296,7 @@ export const AuthProvider = ({ children }) => {
         );
       }
 
-      // ------------------------------------------------------
-      // METTRE USER DANS REACT QUERY
-      // ------------------------------------------------------
-
-      setAuthenticatedUser(
-        newUser
-      );
+      setAuthenticatedUser(newUser);
 
       console.log(
         "✅ Inscription réussie :",
@@ -285,11 +307,12 @@ export const AuthProvider = ({ children }) => {
         ...response.data,
         user: newUser,
       };
+
     } catch (error) {
+
       console.error(
-        "❌ Signup :",
-        error?.response?.data ||
-          error
+        "❌ ERREUR SIGNUP",
+        getErrorDetails(error)
       );
 
       throw error;
@@ -304,31 +327,29 @@ export const AuthProvider = ({ children }) => {
     email,
     password,
   }) => {
+
     if (logoutStarted) {
       return null;
     }
 
     try {
-      const response =
-        await axiosInstance.post(
-          "/auth/login",
-          {
-            email,
-            password,
-          }
-        );
 
-      if (
-        !response?.data?.success
-      ) {
+      const response = await axiosInstance.post(
+        "/auth/login",
+        {
+          email,
+          password,
+        }
+      );
+
+      if (!response?.data?.success) {
         throw new Error(
           response?.data?.message ||
-            "Impossible de se connecter."
+          "Impossible de se connecter."
         );
       }
 
-      const loggedUser =
-        extractUser(response);
+      const loggedUser = extractUser(response);
 
       if (!loggedUser) {
         throw new Error(
@@ -336,13 +357,7 @@ export const AuthProvider = ({ children }) => {
         );
       }
 
-      // ------------------------------------------------------
-      // METTRE USER DANS REACT QUERY
-      // ------------------------------------------------------
-
-      setAuthenticatedUser(
-        loggedUser
-      );
+      setAuthenticatedUser(loggedUser);
 
       console.log(
         "✅ Connexion réussie :",
@@ -353,11 +368,12 @@ export const AuthProvider = ({ children }) => {
         ...response.data,
         user: loggedUser,
       };
+
     } catch (error) {
+
       console.error(
-        "❌ Login :",
-        error?.response?.data ||
-          error
+        "❌ ERREUR LOGIN",
+        getErrorDetails(error)
       );
 
       throw error;
@@ -369,67 +385,36 @@ export const AuthProvider = ({ children }) => {
   // ==========================================================
 
   const logout = async () => {
+
     if (logoutStarted) {
       return;
     }
 
+    console.log("🚪 Déconnexion...");
+
+    // Bloquer les nouvelles requêtes auth
+    setLogoutStarted(true);
+
     try {
+
+      await axiosInstance.post(
+        "/auth/logout"
+      );
+
       console.log(
-        "🚪 Déconnexion..."
+        "✅ Cookie JWT supprimé côté serveur."
       );
 
-      // ------------------------------------------------------
-      // BLOQUER IMMÉDIATEMENT LES REQUÊTES AUTH
-      // ------------------------------------------------------
-
-      setLogoutStarted(true);
-
-      // ------------------------------------------------------
-      // SUPPRIMER LE COOKIE CÔTÉ BACKEND
-      // ------------------------------------------------------
-
-      try {
-        await axiosInstance.post(
-          "/auth/logout"
-        );
-
-        console.log(
-          "✅ Cookie JWT supprimé."
-        );
-      } catch (error) {
-        console.warn(
-          "⚠️ Impossible de contacter /auth/logout :",
-          error?.response?.data ||
-            error?.message
-        );
-      }
-
-      // ------------------------------------------------------
-      // SUPPRIMER USER DE REACT QUERY
-      // ------------------------------------------------------
-
-      queryClient.setQueryData(
-        AUTH_QUERY_KEY,
-        null
-      );
-
-      queryClient.removeQueries({
-        queryKey: AUTH_QUERY_KEY,
-      });
-
-      // ------------------------------------------------------
-      // REDIRECTION
-      // ------------------------------------------------------
-
-      window.location.replace(
-        "/login"
-      );
     } catch (error) {
-      console.error(
-        "❌ Erreur logout :",
-        error
+
+      console.warn(
+        "⚠️ Erreur pendant /auth/logout",
+        getErrorDetails(error)
       );
 
+    } finally {
+
+      // Supprimer les données utilisateur
       queryClient.setQueryData(
         AUTH_QUERY_KEY,
         null
@@ -439,9 +424,8 @@ export const AuthProvider = ({ children }) => {
         queryKey: AUTH_QUERY_KEY,
       });
 
-      window.location.replace(
-        "/login"
-      );
+      // Redirection
+      window.location.replace("/login");
     }
   };
 
@@ -460,7 +444,8 @@ export const AuthProvider = ({ children }) => {
   const isAuthReady =
     !isCheckingAuth ||
     !!user ||
-    isOffline;
+    isOffline ||
+    logoutStarted;
 
   // ==========================================================
   // PROVIDER
@@ -469,6 +454,7 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider
       value={{
+
         // ====================================================
         // USER
         // ====================================================
@@ -479,8 +465,7 @@ export const AuthProvider = ({ children }) => {
         // AUTH
         // ====================================================
 
-        isSignedIn:
-          isAuthenticated,
+        isSignedIn: isAuthenticated,
 
         isAuthenticated,
 
@@ -490,16 +475,13 @@ export const AuthProvider = ({ children }) => {
         // ROLE
         // ====================================================
 
-        role:
-          user?.role ?? null,
+        role: user?.role ?? null,
 
         isCandidate:
-          user?.role ===
-          "candidat",
+          user?.role === "candidat",
 
         isRecruiter:
-          user?.role ===
-          "recruteur",
+          user?.role === "recruteur",
 
         isAdmin:
           user?.isAdmin === true,
@@ -510,14 +492,23 @@ export const AuthProvider = ({ children }) => {
 
         isOffline,
 
+        isNetworkError,
+
         // ====================================================
         // LOADING
         // ====================================================
 
-        isLoading:
-          isCheckingAuth,
+        isLoading: isCheckingAuth,
 
         isCheckingAuth,
+
+        // ====================================================
+        // ERROR
+        // ====================================================
+
+        isError,
+
+        authError,
 
         // ====================================================
         // ACTIONS
@@ -532,6 +523,7 @@ export const AuthProvider = ({ children }) => {
         refreshUser,
 
         setAuthenticatedUser,
+
       }}
     >
       {children}
@@ -544,8 +536,8 @@ export const AuthProvider = ({ children }) => {
 // ============================================================
 
 export const useAuth = () => {
-  const context =
-    useContext(AuthContext);
+
+  const context = useContext(AuthContext);
 
   if (!context) {
     throw new Error(
@@ -555,4 +547,3 @@ export const useAuth = () => {
 
   return context;
 };
-
