@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -35,10 +36,7 @@ const categories = [
   { value: "cosmetiques", label: "Cosmétiques" },
   { value: "soins", label: "Soins" },
   { value: "mobilier", label: "Mobilier" },
-  {
-    value: "equipement-electrique",
-    label: "Équipement électrique",
-  },
+  { value: "equipement-electrique", label: "Équipement électrique" },
   { value: "accessoires", label: "Accessoires" },
   { value: "coiffure", label: "Coiffure" },
   { value: "esthetique", label: "Esthétique" },
@@ -87,7 +85,6 @@ const getCategoryLabel = (category) => {
 const getConditionLabel = (condition) => {
   if (condition === "new") return "Neuf";
   if (condition === "used") return "Occasion";
-
   return "Non précisé";
 };
 
@@ -97,7 +94,7 @@ const getConditionClass = (condition) => {
   }
 
   if (condition === "used") {
-    return "border-amber-100 bg-amber-50 text-amber-700";
+    return "border-orange-100 bg-orange-50 text-orange-700";
   }
 
   return "border-slate-100 bg-slate-50 text-slate-600";
@@ -122,9 +119,7 @@ const getImageUrl = (item) => {
 };
 
 const getSellerName = (seller) => {
-  if (!seller) {
-    return "Vendeur Goorco";
-  }
+  if (!seller) return "Vendeur Goorco";
 
   const fullName = [seller.firstName, seller.lastName]
     .filter(Boolean)
@@ -135,12 +130,35 @@ const getSellerName = (seller) => {
 };
 
 /* =========================================================
+   ICONS
+========================================================= */
+
+const ScissorsIcon = ({ size = 18, className = "" }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="6" cy="6" r="3" />
+    <circle cx="6" cy="18" r="3" />
+    <path d="M20 4 8.12 15.88" />
+    <path d="M14.47 14.47 20 20" />
+    <path d="M8.12 8.12 12 12" />
+  </svg>
+);
+
+/* =========================================================
    COMPONENT
 ========================================================= */
 
 const EspaceVente = () => {
   const [articles, setArticles] = useState([]);
-
   const [page, setPage] = useState(1);
 
   const [pagination, setPagination] = useState({
@@ -160,11 +178,24 @@ const EspaceVente = () => {
   const [sort, setSort] = useState("newest");
 
   const [showFilters, setShowFilters] = useState(false);
-
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-
   const [error, setError] = useState("");
+
+  /* =====================================================
+     CATEGORY ICONS
+  ===================================================== */
+
+  const categoryIcons = {
+    cosmetiques: Sparkles,
+    soins: ShieldCheck,
+    mobilier: Store,
+    "equipement-electrique": Zap,
+    accessoires: ShoppingBag,
+    coiffure: ScissorsIcon,
+    esthetique: Sparkles,
+    onglerie: Layers3,
+  };
 
   /* =====================================================
      FETCH
@@ -196,12 +227,12 @@ const EspaceVente = () => {
 
         if (!data?.success) {
           throw new Error(
-            data?.message || "Impossible de récupérer les annonces.",
+            data?.message || "Impossible de récupérer les annonces."
           );
         }
 
         setArticles(
-          Array.isArray(data.marketplaces) ? data.marketplaces : [],
+          Array.isArray(data.marketplaces) ? data.marketplaces : []
         );
 
         setPagination(
@@ -212,7 +243,7 @@ const EspaceVente = () => {
             totalPages: 0,
             hasNextPage: false,
             hasPreviousPage: false,
-          },
+          }
         );
       } catch (err) {
         console.error("Erreur récupération marketplace :", err);
@@ -220,7 +251,7 @@ const EspaceVente = () => {
         setError(
           err?.response?.data?.message ||
             err?.message ||
-            "Impossible de charger les annonces.",
+            "Impossible de charger les annonces."
         );
 
         setArticles([]);
@@ -229,13 +260,11 @@ const EspaceVente = () => {
         setIsRefreshing(false);
       }
     },
-    [category, condition, search, sort],
+    [category, condition, search, sort]
   );
 
   useEffect(() => {
-    fetchMarketplaces({
-      currentPage: page,
-    });
+    fetchMarketplaces({ currentPage: page });
   }, [fetchMarketplaces, page]);
 
   /* =====================================================
@@ -244,7 +273,6 @@ const EspaceVente = () => {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-
     setPage(1);
     setSearch(searchInput.trim());
   };
@@ -294,27 +322,12 @@ const EspaceVente = () => {
 
   const getWhatsappUrl = (item) => {
     const message = `Bonjour, je suis intéressé par l'article "${item.title}" affiché à ${formatPrice(
-      item.price,
+      item.price
     )} sur Goorco.`;
 
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-      message,
+      message
     )}`;
-  };
-
-  /* =====================================================
-     CATEGORY ICONS
-  ===================================================== */
-
-  const categoryIcons = {
-    cosmetiques: Sparkles,
-    soins: ShieldCheck,
-    mobilier: Store,
-    "equipement-electrique": Zap,
-    accessoires: ShoppingBag,
-    coiffure: ScissorsIcon,
-    esthetique: Sparkles,
-    onglerie: Layers3,
   };
 
   /* =====================================================
@@ -323,21 +336,21 @@ const EspaceVente = () => {
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] font-sans text-slate-900">
-      {/* =====================================================
-          STICKY SEARCH BAR
-      ===================================================== */}
 
-      <div className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-sm">
+      {/* STICKY SEARCH BAR */}
+
+      <div className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 md:px-6">
+
           <Link
             to="/"
             className="hidden shrink-0 items-center gap-2 sm:flex"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#071A2B]">
               <ShoppingBag size={16} className="text-white" />
             </div>
 
-            <span className="text-sm font-black tracking-tight text-slate-950">
+            <span className="text-sm font-black tracking-tight text-[#071A2B]">
               G-Market
             </span>
           </Link>
@@ -346,7 +359,7 @@ const EspaceVente = () => {
             onSubmit={handleSearchSubmit}
             className="flex flex-1 items-center gap-2"
           >
-            <div className="flex flex-1 items-center rounded-xl bg-slate-100 px-3 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-slate-300">
+            <div className="flex flex-1 items-center rounded-xl bg-slate-100 px-3 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-orange-300">
               <Search size={16} className="shrink-0 text-slate-400" />
 
               <input
@@ -360,7 +373,7 @@ const EspaceVente = () => {
 
             <button
               type="submit"
-              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-rose-500"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#071A2B] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-orange-500"
             >
               <Search size={14} />
               <span className="hidden sm:inline">Rechercher</span>
@@ -370,12 +383,12 @@ const EspaceVente = () => {
           <button
             type="button"
             onClick={() => setShowFilters((prev) => !prev)}
-            className="relative flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300"
+            className="relative flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-orange-300"
           >
             <SlidersHorizontal size={15} />
 
             {activeFiltersCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[9px] font-bold text-white">
                 {activeFiltersCount}
               </span>
             )}
@@ -383,22 +396,19 @@ const EspaceVente = () => {
         </div>
       </div>
 
-      {/* =====================================================
-          HERO
-      ===================================================== */}
+      {/* HERO */}
 
-      <section className="relative overflow-hidden bg-slate-950">
+      <section className="relative overflow-hidden bg-[#071A2B]">
         <div className="absolute inset-0">
-          <div className="absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-rose-500/10 blur-3xl" />
+          <div className="absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full bg-orange-500/10 blur-3xl" />
 
-          <div className="absolute -bottom-48 -left-40 h-[520px] w-[520px] rounded-full bg-blue-500/10 blur-3xl" />
+          <div className="absolute -bottom-48 -left-40 h-[520px] w-[520px] rounded-full bg-slate-400/10 blur-3xl" />
 
           <div className="absolute inset-0 opacity-[0.035] [background-image:linear-gradient(rgba(255,255,255,1)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,1)_1px,transparent_1px)] [background-size:50px_50px]" />
         </div>
 
         <div className="relative mx-auto max-w-7xl px-4 py-16 md:px-6 md:py-24 lg:py-28">
           <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
-            {/* HERO CONTENT */}
 
             <motion.div
               initial={{ opacity: 0, y: 25 }}
@@ -415,15 +425,14 @@ const EspaceVente = () => {
 
               <h1 className="max-w-4xl text-4xl font-black leading-[0.95] tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl">
                 Équipez votre activité.
-
                 <br />
 
-                <span className="bg-gradient-to-r from-rose-400 via-white to-slate-500 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-orange-400 via-white to-slate-400 bg-clip-text text-transparent">
                   Neuf ou d’occasion.
                 </span>
               </h1>
 
-              <p className="mt-7 max-w-2xl text-sm leading-7 text-slate-400 md:text-base">
+              <p className="mt-7 max-w-2xl text-sm leading-7 text-slate-300 md:text-base">
                 Matériels, cosmétiques, équipements, mobilier et accessoires
                 professionnels. Trouvez ce dont votre activité a besoin et
                 échangez directement avec les vendeurs.
@@ -432,15 +441,13 @@ const EspaceVente = () => {
               <div className="mt-8 flex flex-wrap gap-3">
                 <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 py-2.5">
                   <ShieldCheck size={15} className="text-emerald-400" />
-
                   <span className="text-xs font-semibold text-slate-300">
                     Vendeurs vérifiés
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 py-2.5">
-                  <Tag size={15} className="text-amber-400" />
-
+                  <Tag size={15} className="text-orange-400" />
                   <span className="text-xs font-semibold text-slate-300">
                     Neuf & occasion
                   </span>
@@ -448,7 +455,6 @@ const EspaceVente = () => {
 
                 <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 py-2.5">
                   <MessageCircle size={15} className="text-[#25D366]" />
-
                   <span className="text-xs font-semibold text-slate-300">
                     Contact direct
                   </span>
@@ -467,7 +473,7 @@ const EspaceVente = () => {
               <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.05] p-6 backdrop-blur-xl">
                 <div className="mb-6 flex items-center justify-between">
                   <div>
-                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">
+                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">
                       G-Market
                     </p>
 
@@ -476,29 +482,17 @@ const EspaceVente = () => {
                     </h2>
                   </div>
 
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10">
-                    <ShoppingBag size={19} className="text-rose-400" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/10">
+                    <ShoppingBag size={19} className="text-orange-400" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    {
-                      title: "Cosmétiques",
-                      icon: Sparkles,
-                    },
-                    {
-                      title: "Mobilier",
-                      icon: Store,
-                    },
-                    {
-                      title: "Coiffure",
-                      icon: ScissorsIcon,
-                    },
-                    {
-                      title: "Esthétique",
-                      icon: BadgeCheck,
-                    },
+                    { title: "Cosmétiques", icon: Sparkles },
+                    { title: "Mobilier", icon: Store },
+                    { title: "Coiffure", icon: ScissorsIcon },
+                    { title: "Esthétique", icon: BadgeCheck },
                   ].map((item) => {
                     const Icon = item.icon;
 
@@ -507,13 +501,13 @@ const EspaceVente = () => {
                         key={item.title}
                         className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 transition hover:bg-white/[0.08]"
                       >
-                        <Icon size={18} className="text-slate-300" />
+                        <Icon size={18} className="text-orange-400" />
 
                         <p className="mt-4 text-xs font-bold text-white">
                           {item.title}
                         </p>
 
-                        <p className="mt-1 text-[9px] text-slate-500">
+                        <p className="mt-1 text-[9px] text-slate-400">
                           Découvrir les offres
                         </p>
                       </div>
@@ -524,10 +518,7 @@ const EspaceVente = () => {
                 <div className="mt-4 rounded-2xl border border-emerald-400/10 bg-emerald-400/5 p-4">
                   <div className="flex items-center gap-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400/10">
-                      <MessageCircle
-                        size={17}
-                        className="text-emerald-400"
-                      />
+                      <MessageCircle size={17} className="text-emerald-400" />
                     </div>
 
                     <div>
@@ -535,7 +526,7 @@ const EspaceVente = () => {
                         Contact direct avec le vendeur
                       </p>
 
-                      <p className="mt-1 text-[9px] text-slate-500">
+                      <p className="mt-1 text-[9px] text-slate-400">
                         Échangez rapidement via WhatsApp
                       </p>
                     </div>
@@ -547,20 +538,19 @@ const EspaceVente = () => {
         </div>
       </section>
 
-      {/* =====================================================
-          MAIN
-      ===================================================== */}
+      {/* MAIN */}
 
       <main className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-12">
+
         {/* SEARCH CARD */}
 
-        <section className="-mt-16 relative z-10 mb-12">
+        <section className="relative z-10 -mt-16 mb-12">
           <div className="rounded-[1.75rem] border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/5 md:p-4">
             <form
               onSubmit={handleSearchSubmit}
               className="flex flex-col gap-3 lg:flex-row"
             >
-              <div className="flex flex-1 items-center rounded-2xl bg-slate-50 px-4 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-slate-200">
+              <div className="flex flex-1 items-center rounded-2xl bg-slate-50 px-4 ring-1 ring-transparent transition focus-within:bg-white focus-within:ring-orange-200">
                 <Search size={20} className="shrink-0 text-slate-400" />
 
                 <input
@@ -574,7 +564,7 @@ const EspaceVente = () => {
 
               <button
                 type="submit"
-                className="flex items-center justify-center gap-2 rounded-2xl bg-slate-950 px-7 py-4 text-xs font-black uppercase tracking-wider text-white transition hover:bg-rose-500"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-[#071A2B] px-7 py-4 text-xs font-black uppercase tracking-wider text-white transition hover:bg-orange-500"
               >
                 <Search size={15} />
                 Rechercher
@@ -600,7 +590,7 @@ const EspaceVente = () => {
                     setSearch(item);
                     setPage(1);
                   }}
-                  className="rounded-full bg-slate-100 px-3 py-1.5 text-[9px] font-semibold text-slate-600 transition hover:bg-slate-900 hover:text-white"
+                  className="rounded-full bg-slate-100 px-3 py-1.5 text-[9px] font-semibold text-slate-600 transition hover:bg-[#071A2B] hover:text-white"
                 >
                   {item}
                 </button>
@@ -612,20 +602,18 @@ const EspaceVente = () => {
         {/* CATEGORIES */}
 
         <section className="mb-14">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-rose-500">
-                Explorer
-              </p>
+          <div className="mb-6">
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-orange-500">
+              Explorer
+            </p>
 
-              <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950 md:text-3xl">
-                Trouvez ce qu’il vous faut
-              </h2>
+            <h2 className="mt-2 text-2xl font-black tracking-tight text-[#071A2B] md:text-3xl">
+              Trouvez ce qu’il vous faut
+            </h2>
 
-              <p className="mt-2 text-sm text-slate-500">
-                Explorez nos principales catégories professionnelles.
-              </p>
-            </div>
+            <p className="mt-2 text-sm text-slate-500">
+              Explorez nos principales catégories professionnelles.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
@@ -633,7 +621,6 @@ const EspaceVente = () => {
               .filter((item) => item.value)
               .map((item) => {
                 const Icon = categoryIcons[item.value] || Tag;
-
                 const isActive = category === item.value;
 
                 return (
@@ -643,21 +630,21 @@ const EspaceVente = () => {
                     onClick={() => handleCategoryChange(item.value)}
                     className={`group rounded-2xl border p-4 text-left transition-all ${
                       isActive
-                        ? "border-rose-500 bg-rose-50 shadow-sm"
-                        : "border-slate-200 bg-white hover:-translate-y-1 hover:border-slate-300 hover:shadow-lg"
+                        ? "border-orange-500 bg-orange-50 shadow-sm"
+                        : "border-slate-200 bg-white hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg"
                     }`}
                   >
                     <div
                       className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
                         isActive
-                          ? "bg-rose-500 text-white"
-                          : "bg-slate-100 text-slate-500 group-hover:bg-slate-950 group-hover:text-white"
+                          ? "bg-orange-500 text-white"
+                          : "bg-slate-100 text-[#071A2B] group-hover:bg-[#071A2B] group-hover:text-white"
                       }`}
                     >
                       <Icon size={17} />
                     </div>
 
-                    <p className="mt-4 text-[10px] font-black leading-4 text-slate-800">
+                    <p className="mt-4 text-[10px] font-black leading-4 text-[#071A2B]">
                       {item.label}
                     </p>
                   </button>
@@ -675,7 +662,7 @@ const EspaceVente = () => {
                 <ShieldCheck size={21} className="text-emerald-600" />
               </div>
 
-              <h3 className="mt-5 text-sm font-black text-slate-950">
+              <h3 className="mt-5 text-sm font-black text-[#071A2B]">
                 Des vendeurs identifiés
               </h3>
 
@@ -686,11 +673,11 @@ const EspaceVente = () => {
             </div>
 
             <div className="border-b border-slate-100 p-6 md:border-b-0 md:border-r md:p-8">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50">
-                <MessageCircle size={21} className="text-blue-600" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50">
+                <MessageCircle size={21} className="text-orange-600" />
               </div>
 
-              <h3 className="mt-5 text-sm font-black text-slate-950">
+              <h3 className="mt-5 text-sm font-black text-[#071A2B]">
                 Contact direct
               </h3>
 
@@ -705,7 +692,7 @@ const EspaceVente = () => {
                 <Tag size={21} className="text-amber-600" />
               </div>
 
-              <h3 className="mt-5 text-sm font-black text-slate-950">
+              <h3 className="mt-5 text-sm font-black text-[#071A2B]">
                 Neuf & occasion
               </h3>
 
@@ -724,14 +711,13 @@ const EspaceVente = () => {
             <button
               type="button"
               onClick={() => setShowFilters((prev) => !prev)}
-              className="relative flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300"
+              className="relative flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-xs font-bold text-[#071A2B] shadow-sm transition hover:border-orange-300"
             >
               <SlidersHorizontal size={16} />
-
               Filtres
 
               {activeFiltersCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white">
                   {activeFiltersCount}
                 </span>
               )}
@@ -740,7 +726,7 @@ const EspaceVente = () => {
             <select
               value={sort}
               onChange={(e) => handleSortChange(e.target.value)}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-xs font-bold text-slate-700 outline-none shadow-sm"
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-xs font-bold text-[#071A2B] outline-none shadow-sm focus:border-orange-300"
             >
               {sorts.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -753,10 +739,7 @@ const EspaceVente = () => {
           {showFilters && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
-              animate={{
-                opacity: 1,
-                height: "auto",
-              }}
+              animate={{ opacity: 1, height: "auto" }}
               className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
             >
               <div className="grid gap-4 md:grid-cols-2">
@@ -768,7 +751,7 @@ const EspaceVente = () => {
                   <select
                     value={category}
                     onChange={(e) => handleCategoryChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium outline-none focus:border-orange-300"
                   >
                     {categories.map((item) => (
                       <option key={item.value} value={item.value}>
@@ -786,7 +769,7 @@ const EspaceVente = () => {
                   <select
                     value={condition}
                     onChange={(e) => handleConditionChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium outline-none focus:border-orange-300"
                   >
                     {conditions.map((item) => (
                       <option key={item.value} value={item.value}>
@@ -801,7 +784,7 @@ const EspaceVente = () => {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="mt-4 flex items-center gap-2 text-xs font-bold text-rose-500"
+                  className="mt-4 flex items-center gap-2 text-xs font-bold text-orange-600 hover:text-orange-700"
                 >
                   <RefreshCw size={13} />
                   Réinitialiser les filtres
@@ -816,11 +799,11 @@ const EspaceVente = () => {
         {!isLoading && (
           <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-rose-500">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-500">
                 Marketplace
               </p>
 
-              <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">
+              <h2 className="mt-1 text-2xl font-black tracking-tight text-[#071A2B]">
                 Annonces disponibles
               </h2>
 
@@ -835,19 +818,15 @@ const EspaceVente = () => {
             <button
               type="button"
               onClick={() =>
-                fetchMarketplaces({
-                  currentPage: page,
-                  silent: true,
-                })
+                fetchMarketplaces({ currentPage: page, silent: true })
               }
               disabled={isRefreshing}
-              className="flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-slate-300 sm:self-auto"
+              className="flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-[#071A2B] shadow-sm transition hover:border-orange-300 sm:self-auto"
             >
               <RefreshCw
                 size={14}
                 className={isRefreshing ? "animate-spin" : ""}
               />
-
               Actualiser
             </button>
           </div>
@@ -884,7 +863,7 @@ const EspaceVente = () => {
               <RefreshCw size={24} className="text-red-500" />
             </div>
 
-            <h3 className="text-xl font-black text-slate-900">
+            <h3 className="text-xl font-black text-[#071A2B]">
               Impossible de charger les annonces
             </h3>
 
@@ -894,12 +873,8 @@ const EspaceVente = () => {
 
             <button
               type="button"
-              onClick={() =>
-                fetchMarketplaces({
-                  currentPage: page,
-                })
-              }
-              className="mt-6 rounded-xl bg-slate-950 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white"
+              onClick={() => fetchMarketplaces({ currentPage: page })}
+              className="mt-6 rounded-xl bg-[#071A2B] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-orange-500"
             >
               Réessayer
             </button>
@@ -910,11 +885,11 @@ const EspaceVente = () => {
 
         {!isLoading && !error && articles.length === 0 && (
           <div className="rounded-[2rem] border border-slate-100 bg-white px-6 py-20 text-center shadow-sm">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50">
-              <PackageOpen size={28} className="text-slate-400" />
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50">
+              <PackageOpen size={28} className="text-orange-500" />
             </div>
 
-            <h3 className="text-xl font-black text-slate-900">
+            <h3 className="text-xl font-black text-[#071A2B]">
               Aucune annonce trouvée
             </h3>
 
@@ -927,7 +902,7 @@ const EspaceVente = () => {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-6 rounded-xl bg-slate-950 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white"
+                className="mt-6 rounded-xl bg-[#071A2B] px-6 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-orange-500"
               >
                 Voir toutes les annonces
               </button>
@@ -956,23 +931,11 @@ const EspaceVente = () => {
               return (
                 <motion.article
                   key={item._id || item.id}
-                  initial={{
-                    opacity: 0,
-                    y: 15,
-                  }}
-                  whileInView={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                  transition={{
-                    delay: index * 0.03,
-                    duration: 0.3,
-                  }}
-                  viewport={{
-                    once: true,
-                    amount: 0.05,
-                  }}
-                  className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+                  initial={{ opacity: 0, y: 15 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.03, duration: 0.3 }}
+                  viewport={{ once: true, amount: 0.05 }}
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-orange-200 hover:shadow-xl"
                 >
                   {/* IMAGE */}
 
@@ -985,10 +948,8 @@ const EspaceVente = () => {
                       alt={item.title || "Produit"}
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       onError={(e) => {
-                        if (
-                          e.currentTarget.src !==
-                          `${window.location.origin}/placeholder-product.png`
-                        ) {
+                        if (!e.currentTarget.dataset.fallback) {
+                          e.currentTarget.dataset.fallback = "true";
                           e.currentTarget.src = "/placeholder-product.png";
                         }
                       }}
@@ -997,9 +958,9 @@ const EspaceVente = () => {
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/40 to-transparent" />
 
                     <div className="absolute left-2 top-2 flex items-center gap-1 rounded-md border border-white/70 bg-white/95 px-2 py-1 shadow-sm backdrop-blur">
-                      <ShieldCheck size={10} className="text-blue-600" />
+                      <ShieldCheck size={10} className="text-orange-600" />
 
-                      <span className="text-[7px] font-black uppercase tracking-wide text-slate-800">
+                      <span className="text-[7px] font-black uppercase tracking-wide text-[#071A2B]">
                         Vérifié
                       </span>
                     </div>
@@ -1007,7 +968,7 @@ const EspaceVente = () => {
                     {item.condition && (
                       <span
                         className={`absolute bottom-2 left-2 rounded-md border px-2 py-1 text-[7px] font-black uppercase tracking-wide shadow-sm ${getConditionClass(
-                          item.condition,
+                          item.condition
                         )}`}
                       >
                         {getConditionLabel(item.condition)}
@@ -1015,13 +976,13 @@ const EspaceVente = () => {
                     )}
 
                     {item.isFeatured && (
-                      <span className="absolute right-2 top-2 rounded-md bg-amber-400 px-2 py-1 text-[7px] font-black uppercase tracking-wide text-slate-950">
+                      <span className="absolute right-2 top-2 rounded-md bg-orange-500 px-2 py-1 text-[7px] font-black uppercase tracking-wide text-white">
                         À la une
                       </span>
                     )}
 
                     {Array.isArray(item.images) && item.images.length > 1 && (
-                      <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-[7px] font-bold text-white backdrop-blur">
+                      <span className="absolute bottom-2 right-2 rounded-full bg-[#071A2B]/80 px-2 py-1 text-[7px] font-bold text-white backdrop-blur">
                         {item.images.length} photos
                       </span>
                     )}
@@ -1031,26 +992,24 @@ const EspaceVente = () => {
 
                   <div className="flex flex-1 flex-col p-3 sm:p-4">
                     <div className="mb-2 flex items-center gap-2">
-                      <span className="min-w-0 truncate text-[8px] font-black uppercase tracking-wider text-rose-500 sm:text-[9px]">
+                      <span className="min-w-0 truncate text-[8px] font-black uppercase tracking-wider text-orange-600 sm:text-[9px]">
                         {getCategoryLabel(item.category)}
                       </span>
                     </div>
 
                     <Link to={`/marketplace/${item._id}`}>
-                      <h2 className="line-clamp-2 min-h-[36px] text-xs font-bold leading-5 text-slate-900 transition-colors group-hover:text-rose-600 sm:min-h-[40px] sm:text-sm">
+                      <h2 className="line-clamp-2 min-h-[36px] text-xs font-bold leading-5 text-[#071A2B] transition-colors group-hover:text-orange-600 sm:min-h-[40px] sm:text-sm">
                         {item.title || "Annonce sans titre"}
                       </h2>
                     </Link>
 
-                    {/* =================================================
-                        PRIX + NÉGOCIABLE + QUANTITÉ
-                    ================================================= */}
+                    {/* PRICE */}
 
                     <div className="mt-3">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {price !== null ? (
+                        {price !== null && Number.isFinite(price) ? (
                           <div className="flex items-baseline gap-1">
-                            <span className="text-base font-black tracking-tight text-slate-950 sm:text-lg">
+                            <span className="text-base font-black tracking-tight text-[#071A2B] sm:text-lg">
                               {price.toLocaleString("fr-FR")}
                             </span>
 
@@ -1059,14 +1018,14 @@ const EspaceVente = () => {
                             </span>
                           </div>
                         ) : (
-                          <span className="text-sm font-black text-slate-900">
+                          <span className="text-sm font-black text-[#071A2B]">
                             Prix sur demande
                           </span>
                         )}
 
                         {item.negotiable && (
-                          <span className="rounded-md bg-orange-50 px-2 py-1 text-[8px] font-bold text-orange-600 sm:text-[9px]">
-                            Négociable  à partir de 
+                          <span className="rounded-md bg-orange-50 px-2 py-1 text-[8px] font-bold text-orange-700 sm:text-[9px]">
+                            Négociable
                           </span>
                         )}
 
@@ -1074,15 +1033,13 @@ const EspaceVente = () => {
                           item.quantity !== null && (
                             <span className="text-[8px] font-semibold text-slate-500 sm:text-[9px]">
                               • {item.quantity}{" "}
-                              {Number(item.quantity) > 1
-                                ? "unités"
-                                : "unité"}
+                              {Number(item.quantity) > 1 ? "unités" : "unité"}
                             </span>
                           )}
                       </div>
                     </div>
 
-                    {/* INFORMATIONS */}
+                    {/* INFORMATION */}
 
                     <div className="mt-3 space-y-1.5">
                       <div className="flex min-w-0 items-center gap-1.5 text-slate-400">
@@ -1104,7 +1061,7 @@ const EspaceVente = () => {
                       )}
 
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-[7px] font-black uppercase text-white">
+                        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#071A2B] text-[7px] font-black uppercase text-white">
                           {sellerName.charAt(0).toUpperCase()}
                         </div>
 
@@ -1114,7 +1071,7 @@ const EspaceVente = () => {
                       </div>
                     </div>
 
-                    {/* GARANTIE */}
+                    {/* WARRANTY */}
 
                     {item.warranty && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1131,10 +1088,9 @@ const EspaceVente = () => {
                       <div className="flex gap-1.5">
                         <Link
                           to={`/marketplace/${item._id}`}
-                          className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-slate-950 px-2 py-2.5 text-[7px] font-black uppercase tracking-wide text-white transition hover:bg-rose-500 active:scale-95 sm:text-[8px]"
+                          className="flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl bg-[#071A2B] px-2 py-2.5 text-[7px] font-black uppercase tracking-wide text-white transition hover:bg-orange-500 active:scale-95 sm:text-[8px]"
                         >
                           <span className="truncate">Voir le produit</span>
-
                           <ArrowUpRight size={11} className="shrink-0" />
                         </Link>
 
@@ -1166,15 +1122,13 @@ const EspaceVente = () => {
               <button
                 type="button"
                 disabled={!pagination.hasPreviousPage}
-                onClick={() =>
-                  setPage((prev) => Math.max(prev - 1, 1))
-                }
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#071A2B] shadow-sm transition hover:border-orange-300 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft size={18} />
               </button>
 
-              <div className="flex h-11 items-center rounded-xl bg-slate-950 px-5 text-xs font-bold text-white">
+              <div className="flex h-11 items-center rounded-xl bg-[#071A2B] px-5 text-xs font-bold text-white">
                 Page {pagination.page} / {pagination.totalPages}
               </div>
 
@@ -1183,10 +1137,10 @@ const EspaceVente = () => {
                 disabled={!pagination.hasNextPage}
                 onClick={() =>
                   setPage((prev) =>
-                    Math.min(prev + 1, pagination.totalPages),
+                    Math.min(prev + 1, pagination.totalPages)
                   )
                 }
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#071A2B] shadow-sm transition hover:border-orange-300 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight size={18} />
               </button>
@@ -1197,11 +1151,11 @@ const EspaceVente = () => {
 
         <section className="mt-24">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-rose-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-orange-500">
               Simple et professionnel
             </p>
 
-            <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-950">
+            <h2 className="mt-2 text-3xl font-black tracking-tight text-[#071A2B]">
               Trouvez. Comparez. Contactez.
             </h2>
 
@@ -1245,11 +1199,11 @@ const EspaceVente = () => {
                   </span>
 
                   <div className="relative">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#071A2B] text-white">
                       <Icon size={19} />
                     </div>
 
-                    <h3 className="mt-6 text-lg font-black text-slate-950">
+                    <h3 className="mt-6 text-lg font-black text-[#071A2B]">
                       {step.title}
                     </h3>
 
@@ -1265,15 +1219,15 @@ const EspaceVente = () => {
 
         {/* SELLER CTA */}
 
-        <section className="relative mt-24 overflow-hidden rounded-[2.25rem] bg-slate-950 px-6 py-14 md:px-12 md:py-16">
-          <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-rose-500/10 blur-3xl" />
+        <section className="relative mt-24 overflow-hidden rounded-[2.25rem] bg-[#071A2B] px-6 py-14 md:px-12 md:py-16">
+          <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-orange-500/10 blur-3xl" />
 
-          <div className="absolute -bottom-32 -left-32 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
+          <div className="absolute -bottom-32 -left-32 h-80 w-80 rounded-full bg-slate-400/10 blur-3xl" />
 
           <div className="relative z-10 grid gap-10 lg:grid-cols-[1fr_auto] lg:items-center">
             <div className="max-w-2xl">
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2">
-                <Store size={14} className="text-rose-400" />
+                <Store size={14} className="text-orange-400" />
 
                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-300">
                   Espace vendeur
@@ -1283,11 +1237,10 @@ const EspaceVente = () => {
               <h2 className="text-3xl font-black tracking-tight text-white md:text-4xl">
                 Vous avez du matériel
                 <br />
-
-                <span className="text-slate-500">à vendre ?</span>
+                <span className="text-orange-400">à vendre ?</span>
               </h2>
 
-              <p className="mt-5 max-w-xl text-sm leading-7 text-slate-400">
+              <p className="mt-5 max-w-xl text-sm leading-7 text-slate-300">
                 Donnez plus de visibilité à vos équipements, matériels,
                 mobiliers et produits professionnels. Publiez votre annonce
                 et échangez directement avec les acheteurs intéressés.
@@ -1303,11 +1256,7 @@ const EspaceVente = () => {
                     key={item}
                     className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-2 text-[9px] font-bold text-slate-300"
                   >
-                    <CheckCircle2
-                      size={11}
-                      className="text-emerald-400"
-                    />
-
+                    <CheckCircle2 size={11} className="text-emerald-400" />
                     {item}
                   </span>
                 ))}
@@ -1316,14 +1265,13 @@ const EspaceVente = () => {
 
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                "Bonjour, je souhaite déposer une annonce sur Goorco.",
+                "Bonjour, je souhaite déposer une annonce sur Goorco."
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-7 py-4 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:bg-rose-500 hover:text-white active:scale-95"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 px-7 py-4 text-xs font-black uppercase tracking-wider text-white transition hover:bg-orange-600 active:scale-95"
             >
               Déposer une annonce
-
               <ArrowUpRight size={16} />
             </a>
           </div>
@@ -1333,9 +1281,9 @@ const EspaceVente = () => {
 
         <section className="mt-12 grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <Truck size={19} className="text-slate-700" />
+            <Truck size={19} className="text-orange-500" />
 
-            <h3 className="mt-4 text-sm font-black">
+            <h3 className="mt-4 text-sm font-black text-[#071A2B]">
               Équipez votre activité
             </h3>
 
@@ -1346,9 +1294,9 @@ const EspaceVente = () => {
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <BadgeCheck size={19} className="text-slate-700" />
+            <BadgeCheck size={19} className="text-orange-500" />
 
-            <h3 className="mt-4 text-sm font-black">
+            <h3 className="mt-4 text-sm font-black text-[#071A2B]">
               Comparez les offres
             </h3>
 
@@ -1358,9 +1306,9 @@ const EspaceVente = () => {
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <Phone size={19} className="text-slate-700" />
+            <Phone size={19} className="text-orange-500" />
 
-            <h3 className="mt-4 text-sm font-black">
+            <h3 className="mt-4 text-sm font-black text-[#071A2B]">
               Échangez directement
             </h3>
 
@@ -1374,29 +1322,5 @@ const EspaceVente = () => {
     </div>
   );
 };
-
-/* =========================================================
-   SIMPLE ICON
-========================================================= */
-
-const ScissorsIcon = ({ size = 18, className = "" }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <circle cx="6" cy="6" r="3" />
-    <circle cx="6" cy="18" r="3" />
-    <path d="M20 4 8.12 15.88" />
-    <path d="M14.47 14.47 20 20" />
-    <path d="M8.12 8.12 12 12" />
-  </svg>
-);
 
 export default EspaceVente;
